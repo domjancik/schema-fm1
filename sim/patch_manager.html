@@ -1,0 +1,9 @@
+<details id="patch-manager" style="max-width:900px;margin:20px auto;padding:14px;border:1px solid #aaa;background:#f7f6f1">
+<summary><b>USB patch manager</b> · Schéma Sound-1</summary>
+<p>Connect one USB Sound-1 running v0.2.0 or newer in Chrome or Edge. Reading a patch leaves the instrument playing. You can also manage simulator patches and files offline.</p>
+<p><button id="pm-connect">Connect USB</button> <span id="pm-device">Disconnected</span></p>
+<p><b>Read into clipboard</b><br><button data-pm="live">Read current FM-1 patch</button> <button data-pm="slot">Read saved slot</button> <label>Slot <input id="pm-slot" type="number" min="1" max="128" value="1" style="width:5em"></label> <button data-pm="sim">Read simulator</button></p>
+<p><b>Patch clipboard</b> · <span id="pm-clip">Empty</span><br><label>Import patch <input type="file" id="pm-file" accept=".json"></label> <button data-pm="export">Export patch file</button></p>
+<p><b>Use clipboard</b><br><button data-pm="applysim">Load in simulator</button> <button data-pm="apply">Audition on FM-1</button> <button data-pm="save">Overwrite saved slot</button></p>
+<p id="pm-status" role="status" aria-live="polite">No device access until you connect.</p>
+</details>

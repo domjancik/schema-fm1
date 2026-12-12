@@ -1,0 +1,14 @@
+{
+  "displayname": "Schéma Sound-1",
+  "what": "Build FM and oscillator patches from touching blocks on the M-VAVE FM-1. Give each note its own envelopes and modulation, sequence a phrase, and switch presets while a shared effects stack keeps ringing.",
+  "kinds": [
+    "synth"
+  ],
+  "play": "https://schema-sound-1.vercel.app/Schema-FM1-Presets.html",
+  "editor": "https://schema-sound-1.vercel.app/Schema-FM1.html",
+  "cheat": "https://schema-sound-1.vercel.app/#manual",
+  "image": "outputs/Master-FX-grid.png",
+  "color": "#83F2C7",
+  "sounds": "own",
+  "author": "domj (Dominik Jancik)"
+}

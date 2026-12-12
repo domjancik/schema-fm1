@@ -1,0 +1,113 @@
+wait 700
+key 7 down
+wait 50
+expect gates 1
+tap OCT+
+tap EDIT
+wait 50
+expect edit 1
+expect gates 0
+expect midi_out 2
+key 7 up
+tapkey 0
+expect kind 9
+turn ALGO -7
+tapkey 1
+expect kind 2
+tapkey 6
+shot routing.png
+key 17 down
+wait 50
+expect gates 1
+tap HOME
+expect gates 0
+key 17 up
+expect edit 0
+tap SAVE
+expect store_writes 2
+reboot
+wait 700
+expect nodes 4
+expect octave 1
+midi 90 3C 64
+wait 80
+expect gates 1
+midi 90 3C 00
+wait 50
+expect gates 0
+tap REC
+tapkey 5
+tap REC
+tap PLAY
+wait 200
+expect running 1
+tap PLAY
+expect gates 0
+tap ARP
+key 12 down
+wait 200
+expect gates 1
+key 12 up
+wait 50
+expect gates 0
+shot play.png
+
+tap ARP
+turn PRESET 127
+wait 40
+expect preset 127
+turn ALGO -5
+tap SAVE
+turn PRESET -127
+expect nodes 4
+midi C0 7F 00
+wait 50
+expect preset 127
+expect algo 26
+reboot
+wait 700
+expect preset 127
+expect algo 26
+turn PRESET -127
+expect nodes 4
+tap SEQ
+turn K2 15
+expect sequence 15
+tap REC
+tapkey 14
+tapkey 16
+tap REC
+midi FA 00 00
+wait 30
+expect running 1
+midi FC 00 00
+wait 30
+expect running 0
+expect gates 0
+
+
+
+tap HOME
+tap FX
+turn K2 5
+turn K1 50
+expect effect 5
+expect wet 50
+tap ARP
+turn K3 6
+expect arp_style 6
+key 0 down
+key 4 down
+wait 300
+expect gates 1
+tap HOME
+expect gates 0
+key 0 up
+key 4 up
+tap SAVE
+reboot
+wait 700
+expect effect 5
+expect wet 50
+expect arp_style 6
+

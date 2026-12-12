@@ -1,0 +1,614 @@
+#include "../core.h"
+static Synth syn;
+#include "grid.h"
+#include "layers.h"
+#include "options.h"
+typedef struct {
+  Graph g;
+  uint8_t mac[8], algo;
+} Patch;
+typedef struct {
+  uint32_t magic;
+  uint8_t seq, effect, style, lengths[16], patterns[16][16];
+  Graph branch;
+  uint8_t current, mono, tempo, fx;
+  int8_t octave;
+} Memory;
+_Static_assert(sizeof(Memory) <= PLAT_STORE_MAX,
+               "settings must fit one journal sector");
+#include "master_types.h"
+static struct { Memory legacy; MasterChain master; } settings;
+#define mem settings.legacy
+#define chain settings.master
+typedef struct {
+  uint32_t magic;
+  Patch patches[8];
+} PatchBank;
+_Static_assert(sizeof(PatchBank) <= PLAT_STORE_MAX, "bank size");
+static PLAT_POOL PatchBank banks[16];
+#define CURRENT_LENGTH mem.lengths[mem.seq]
+#define CURRENT_STEPS mem.patterns[mem.seq]
+static unsigned ticks, external_time;
+static int external_sync;
+static Patch *slot_at(int i) { return &banks[i / 8].patches[i % 8]; }
+static int bank_ok(int id) {
+  PatchBank *b = &banks[id];
+  if (b->magic != 0x53425000u + (unsigned)id)
+    return 0;
+  for (int i = 0; i < 8; i++) {
+    Patch *p = b->patches + i;
+    if (!graph_layout_ok(&p->g) || p->algo > 31)
+      return 0;
+    for (int j = 0; j < 8; j++)
+      if (p->mac[j] > 100)
+        return 0;
+  }
+  return 1;
+}
+static uint32_t buttons_old, keys_old, next_step;
+static int playing, recording, arp, step_no, generated, dirty_screen,
+    write_pending;
+/* UI-only hold gesture. Shortcut presses during the gesture never reach key(). */
+static struct {int held,entered,map,preview;uint32_t start,hint_at;const char *hint;} help;
+static void edit_hint(const char*t){help.hint=t;help.hint_at=plat_ms();dirty_screen=1;}
+static const char*const edit_desc[]={"Wrap block with chosen type","Add an input at the selected slot","Replace block type, keep inputs","Mark branch to move","Move marked branch to selected input","Remove block, reconnect single input","Store selected branch","Recall stored branch as an input","Shift branch one input left","Shift branch one input right","Choose macro or driver stack","Restore previous routing edit"};
+static const char*const edit_done[]={"Block inserted","Input added","Block type replaced","Marked: select destination, then Move","Branch moved","Block removed","Branch stored","Branch recalled","Branch shifted left","Branch shifted right","Macro assignment changed","Previous routing restored"};
+#include "voice_cost.h"
+static VoiceCostWindow voice_cost;
+static struct {uint32_t since,last,base_clips;int open;volatile uint32_t clipped;volatile float peak;} audio_stats;
+static uint32_t held_arp;
+static unsigned arp_seed=1;
+#include "master_fx.h"
+static const char *const styles[] = {"Up",      "Down",   "Bounce", "Reverse",
+                                     "Outside", "Inside", "Random"};
+static void transmit(int n, int v) {
+  plat_midi_send((v ? 0x9009u : 0x8008u) | ((uint32_t)n << 16) |
+                     ((uint32_t)v << 24),
+                 TO_USB | TO_BLE);
+}
+static void stop_step(void) {
+  if (generated) {
+    note_event(&syn, 80, generated - 1, 0);
+    generated = 0;
+  }
+}
+static void transport_off(void) {
+  stop_step();
+  playing = recording = arp = step_no = 0;
+  held_arp = 0;
+}
+static int map_open,map_choice,unsupported_slot;
+static struct {int pending,node,field;uint32_t started;} map_gesture;
+enum { MAP_LAYER_ABOVE=10 };
+static const char *const map_names[]={"Driver stack","Macro 1","Macro 2","Macro 3","Macro 4","Macro 5","Macro 6","Macro 7","Macro 8","Unmapped","Layer Above"};
+/* Layer Above sits immediately to the left of Driver stack. */
+static void turn_map_source(int delta){
+ int first=syn.g.n[syn.sel].kind==LAYERS?1:0;
+ if(layer_index_for(&syn.g,syn.sel)>0)first=-1;
+ int position=map_choice==MAP_LAYER_ABOVE?-1:map_choice;
+ position=bound(position+delta,first,9);
+ map_choice=position<0?MAP_LAYER_ABOVE:position;
+}
+static void map_press(int change_source){
+ Node *node=&syn.g.n[syn.sel];
+ Param *p=&node->p[syn.field];
+ if(!map_open && !change_source){
+  if(p->lane>=9){open_driver();return;}
+  if(leave_driver())return;
+ }
+ if(syn.field>=param_count(node)){edit_hint("Select a parameter");return;}
+ if(!map_open){map_open=1;map_choice=p->lane>0 && p->lane<=8?p->lane:0;
+  if(node->kind==LAYERS&&!map_choice)map_choice=1;
+  help.hint=0;return;}
+ map_open=0;
+ if(map_choice==MAP_LAYER_ABOVE){
+  int ok=map_layer_above();syn.failed=!ok;
+  edit_hint(ok?"Mapped: editing source layer":"No free block for Layer Above");return;
+ }
+ if(!map_choice){if(!open_driver())edit_hint("No space for driver");return;}
+ int lane=map_choice==9?0:map_choice;
+ if(p->lane==lane)return;
+ syn.undo=syn.g;
+ if(p->lane>=9){unsigned used=0;if(!walk(&syn.g,driver_id(*p),&used))return;
+  for(int i=0;i<16;i++)if(used&(1u<<i))syn.g.n[i]=(Node){0};}
+ p->lane=lane;syn.mark=-1;
+}
+static void map_key(int down,int sel_held){
+ if(!down){
+  if(map_gesture.pending){map_gesture.pending=0;map_press(0);}
+ }else{
+  int owner,field;
+  int navigation=syn.g.n[syn.sel].p[syn.field].lane>=9 ||
+                 driver_scope(&syn.g,syn.sel,&owner,&field)>=0;
+  if(map_open || sel_held || !navigation)map_press(sel_held);
+  else{
+   map_gesture.pending=1;map_gesture.started=plat_ms();
+   map_gesture.node=syn.sel;map_gesture.field=syn.field;
+  }
+ }
+ dirty_screen=1;
+}
+static void recall_patch(int index) {
+ map_gesture.pending=0;
+ map_open=0;
+ Graph graph=slot_at(index)->g;
+ unsupported_slot=!upgrade_graph(&graph);
+ if(unsupported_slot){mem.current=index;edit_hint("Legacy patch: unsupported routing");syn.failed=1;return;}
+  stop_step();
+  panic_all(&syn);
+  Patch *p = slot_at(index);
+  syn.g = graph;
+  memcpy(syn.mac, p->mac, 8);
+  syn.algorithm = p->algo;
+  syn.sel = syn.g.root;
+  syn.field = syn.slot = 0;
+  syn.mark = -1;
+  memset(&syn.undo, 0, sizeof syn.undo);
+  mem.current = index;
+}
+static int memory_ok(void) {
+  if (mem.magic != 0x53464d31u || mem.current > 127 || mem.seq > 15 ||
+      mem.tempo < 40 || mem.fx > 100 || mem.effect > 5 || mem.style > 6 ||
+      mem.octave < -4 || mem.octave > 4)
+    return 0;
+  for (int i = 0; i < 16; i++) {
+    if (mem.lengths[i] > 16)
+      return 0;
+    for (int j = 0; j < 16; j++)
+      if (mem.patterns[i][j] > 128)
+        return 0;
+  }
+  for (int i = 0; i < 16; i++)
+    if (mem.branch.n[i].kind)
+      return graph_layout_ok(&mem.branch);
+  return 1;
+}
+void app_init(void) {
+  init(&syn, transmit);syn.fb.mode=2;
+  buttons_old = keys_old = 0;memset(&help,0,sizeof help);help.preview=-1;
+  transport_off();
+  write_pending = 0;
+  int loaded=plat_store_load(OBJ_SETTINGS,&settings,sizeof settings);
+  if ((loaded!=sizeof mem && loaded!=sizeof settings) ||
+      !memory_ok()) {
+    mem = (Memory){0};
+    mem.magic = 0x53464d31u;
+    mem.tempo = 120;
+  }
+  if(loaded!=sizeof settings || !chain_valid(&chain))chain=(MasterChain){1,{{mem.effect,mem.fx,mem.effect==0?100:50}}};
+  master_sel=0;master_notice=0;reset_master();
+  external_sync = 0;
+  for (int b = 0; b < 16; b++) {
+    PatchBank *bank = &banks[b];
+    if (plat_store_load(OBJ_BANK + b, bank, sizeof *bank) ==
+            (int)sizeof *bank &&
+        bank_ok(b))
+      continue;
+    memset(bank, 0, sizeof *bank);
+    bank->magic = 0x53425000u + b;
+    for (int j = 0; j < 8; j++) {
+      Patch *p = &bank->patches[j];
+      p->g = syn.g;
+      p->algo = (b * 8 + j) % 32;
+      p->g.n[0].p[0].v = 42 + 6 * j;
+      p->g.n[0].p[1].v = 14 + 14 * (b / 4);
+    }
+  }
+  syn.branch = mem.branch;
+  if(syn.branch.n[syn.branch.root<16?syn.branch.root:0].kind && !upgrade_graph(&syn.branch))memset(&syn.branch,0,sizeof syn.branch);
+  syn.oct = mem.octave;
+  syn.mono = mem.mono;
+  recall_patch(mem.current);
+  syn.sel = 0;
+  if (!syn.g.n[0].kind)
+    syn.sel = syn.g.root;
+}
+void app_panic(void) {
+  transport_off();
+  panic_all(&syn);
+  reset_master();
+}
+int schema_mix_block(Synth*,float*,int,uint32_t (*)(void),uint32_t,uint32_t);
+static unsigned budget_cooldown;
+void app_overload(void){
+ int n=sounding_count(&syn);
+ if(n)voice_budget(&syn,n>1?n-1:1);
+ budget_cooldown=22050;
+}
+void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
+  static float mixed[128];
+  /* A host callback may be larger. Never overrun the fixed workspace. */
+  float gain = (float)master * (8300000.f / 4096);
+  float peak=0;
+  for(uint32_t off=0;off<frames;off+=128){
+   unsigned n=frames-off;if(n>128)n=128;
+#if defined(PLAT_HOST)
+   schema_mix_block(&syn,mixed,n,0,0,0);
+#else
+   uint32_t start=plat_ticks24(),budget=n*240000u/441u;
+   unsigned prior_sheds=syn.sheds;
+   int used=schema_mix_block(&syn,mixed,n,plat_ticks24,start,budget*3/4);
+#endif
+   for (uint32_t i = 0; i < n; i++) {
+    float raw=mixed[i],mag=raw<0?-raw:raw;
+    if(mag>peak)peak=mag;
+    float x=limit(raw);
+    x = process_fx(x);
+    lr[2*(off+i)]=lr[2*(off+i)+1]=(int32_t)(gain*x);
+   }
+#ifndef PLAT_HOST
+   if(used){
+    unsigned elapsed=plat_ticks24()-start;
+    if(audio_stats.open)record_voice_cost(&voice_cost,elapsed,budget,(unsigned)used);
+    if(syn.sheds!=prior_sheds)budget_cooldown=22050;
+    int safe=bound((int)((budget*used*3/4)/(elapsed?elapsed:1)),1,12);
+    if(safe<syn.voice_limit){voice_budget(&syn,safe);budget_cooldown=22050;}
+    else if(budget_cooldown>n)budget_cooldown-=n;
+    else {budget_cooldown=0;if(safe>syn.voice_limit && elapsed<budget*2/3){syn.voice_limit++;budget_cooldown=4410;}}
+   }
+#endif
+  }
+  if(peak>1.f)audio_stats.clipped++;
+  if(peak>audio_stats.peak)audio_stats.peak=peak;
+}
+static void advance_step(void) {
+  stop_step();
+  if (arp && held_arp) {
+    int keys[27], count = 0;
+    for (int k = 0; k < 27; k++)
+      if (held_arp & (1u << k))
+        keys[count++] = k;
+    int idx = step_no % count;
+    if (mem.style == 1)
+      idx = count - 1 - idx;
+    if ((mem.style == 2 || mem.style == 3) && count > 1) {
+      int span = 2 * count - 2;
+      idx = step_no % span;
+      if (idx >= count)
+        idx = span - idx;
+      if (mem.style == 3)
+        idx = count - 1 - idx;
+    }
+    if (mem.style == 4 || mem.style == 5) {
+      if (mem.style == 5)
+        idx = count - 1 - idx;
+      idx = (idx & 1) ? count - 1 - idx / 2 : idx / 2;
+    }
+    if (mem.style == 6) {
+      arp_seed = arp_seed * 1664525u + 1013904223u;
+      idx = (arp_seed >> 16) % count;
+    }
+    step_no = (step_no + 1) & 0x3fffffff;
+    generated = 1 + bound(53 + keys[idx] + 12 * syn.oct, 0, 127);
+  } else if (playing && CURRENT_LENGTH) {
+    generated = CURRENT_STEPS[step_no++ % CURRENT_LENGTH];
+  }
+  if (generated)
+    note_event(&syn, 80, generated - 1, 100);
+  dirty_screen = 1;
+}
+static void panel_turn(int e, int delta) {
+  if (!delta)
+    return;
+  dirty_screen = 1;
+  if(help.map)return;
+  if(map_open){if(e==EN_SELECT||e==EN_K1)turn_map_source(delta);return;}
+  if(e!=EN_SELECT || syn.mark<0)help.hint=0;
+  syn.failed = 0;
+  if (e == EN_PRESET) {
+    recall_patch(bound(mem.current + delta, 0, 127));
+    return;
+  }
+  if (!syn.edit && syn.page==1 && !(arp && e==EN_K3)){master_turn(e,delta);return;}
+  if (!syn.edit) {
+    if (e == EN_ALGO)
+      syn.algorithm = bound(syn.algorithm + delta, 0, 31);
+    else if (e == EN_SELECT)
+      syn.bank = bound(syn.bank + delta, 0, 1);
+    else if (e >= EN_K1) {
+      int j = e - EN_K1 + 4 * syn.bank;
+      if (arp && e == EN_K3)
+        mem.style = bound(mem.style + delta, 0, 6);
+      else if (syn.page == 2 && e == EN_K2) {
+        transport_off();
+        mem.seq = bound(mem.seq + delta, 0, 15);
+      } else if (syn.page == 2 && e == EN_K1)
+        mem.tempo = bound(mem.tempo + delta, 40, 240);
+      else
+        syn.mac[j] = bound(syn.mac[j] + delta, 0, 100);
+    }
+    return;
+  }
+  if(e==EN_SELECT){if(buttons_old&(1u<<B_SEL))layer_switch(delta);else grid_turn(delta,visible_root());}
+  if (e == EN_ALGO)
+    {int index=syn.choice-(syn.choice>RETIRED_DRIVE);
+     index=bound(index+delta,1,KINDS-2);syn.choice=index+(index>=RETIRED_DRIVE);}
+  int available=param_count(&syn.g.n[syn.sel]);
+  if (e == EN_K1)
+    syn.field = bound(syn.field + delta, 0, available?available-1:0);
+  Param *p = &syn.g.n[syn.sel].p[syn.field];
+  if (e == EN_K2 && available)
+    p->v = step_choice(parameter_choice(syn.g.n[syn.sel].kind,syn.field),p->v,delta);
+  if (e == EN_K3) {
+    if (buttons_old & (1u << B_SEL)){
+      if(available)
+      p->lo = bound(p->lo + delta, 0, 100);
+    }else
+      syn.slot = bound(syn.slot + delta, 0, syn.g.n[syn.sel].count);
+  }
+  if (e == EN_K4 && available)
+    p->hi = bound(p->hi + delta, 0, 100);
+}
+static void panel_buttons(uint32_t b) {
+  uint32_t hit = b & ~buttons_old;
+  if((buttons_old^b)&(1u<<B_SEL))dirty_screen=1;
+  buttons_old=b;
+  uint32_t ed=1u<<B_EDIT;
+  if(map_open && (hit&(1u<<B_EDIT))){map_open=0;dirty_screen=1;return;}
+  if(hit&(1u<<B_HOME)){map_open=0;
+    help.held=help.map=0;help.hint=0;transport_off();mode(&syn,0);syn.page=0;dirty_screen=1;return;
+  }
+  if(hit&ed){
+    help.held=1;help.entered=!syn.edit;help.start=plat_ms();help.preview=-1;
+    if(help.entered){transport_off();mode(&syn,1);syn.page=0;edit_hint("Left 12 keys edit. Hold EDIT for map");}
+  }
+  if(help.held && (b&ed) && !help.map && plat_ms()-help.start>=320){help.map=1;dirty_screen=1;}
+  if(help.held && !(b&ed)){
+    if(!help.entered && !help.map){transport_off();mode(&syn,0);syn.page=0;}
+    help.held=help.map=0;help.hint=0;dirty_screen=1;
+    if(help.entered)edit_hint("Left 12 keys edit. Hold EDIT for map");
+  }
+  if(help.hint && plat_ms()-help.hint_at>=2200){help.hint=0;dirty_screen=1;}
+  if(!hit || help.held)return;
+  dirty_screen=1;
+  syn.oct = bound(
+      syn.oct + !!(hit & (1u << B_OCTUP)) - !!(hit & (1u << B_OCTDN)), -4, 4);
+  if (hit & (1u << B_SAVE)){
+    if(unsupported_slot && (syn.edit || syn.page!=1))edit_hint("Choose a writable preset");
+    else write_pending=1;
+  }
+  if(hit&(1u<<B_GLO)){
+    if(b&(1u<<B_SEL)){app_panic();syn.mono=!syn.mono;}
+    else{
+      audio_stats.open=!audio_stats.open;
+      if(audio_stats.open){voice_cost=(VoiceCostWindow){0};audio_stats.since=plat_xruns();audio_stats.base_clips=audio_stats.clipped;audio_stats.peak=0;audio_stats.last=plat_ms()-250;}
+    }
+  }
+  if(!syn.edit && syn.page==1){
+    if(hit&(1u<<B_ENV)){master_insert();return;}
+    if(hit&(1u<<B_LFO)){master_remove();return;}
+  }
+  if (hit & (1u << B_ENV))
+    syn.choice = ENV;
+  if(map_open)return;
+  if(syn.edit && (b&(1u<<B_SEL)) && (hit&(1u<<B_PLAY)) && leave_driver())return;
+  if (hit & (1u << B_LFO))
+    syn.choice = LFO;
+  if(syn.edit && (b&(1u<<B_SEL)) && (hit&(1u<<B_SEQ))){int ok=layer_change(0);syn.failed=!ok;edit_hint(ok?"New layer below":"Layer or block limit reached");return;}
+  if (syn.edit){if(hit&(1u<<B_FX)){int next=(syn.fb.mode+2)%3;memset(&syn.fb,0,sizeof syn.fb);syn.fb.mode=next;}grid_navigate(hit);return;}
+  if (hit & (1u << B_FX))
+    syn.page = syn.page == 1 ? 0 : 1;
+  if (hit & (1u << B_SEQ))
+    syn.page = syn.page == 2 ? 0 : 2;
+  if (hit & (1u << B_ARP)) {
+    int start = !arp;
+    transport_off();
+    release_keys(&syn);
+    arp = start;
+    next_step = plat_ms();
+  }
+  if (hit & (1u << B_REC)) {
+    int start = !recording;
+    transport_off();
+    recording = start;
+    if (start)
+      CURRENT_LENGTH = 0;
+  }
+  if (hit & (1u << B_PLAY)) {
+    int start = !playing;
+    transport_off();
+    playing = start && CURRENT_LENGTH;
+    next_step = plat_ms();
+  }
+}
+static void panel_input(void) {
+  touch_poll();
+  uint32_t keys = touch_keys(), btn = plat_buttons(), pkt;
+  int port;
+  uint32_t f = plat_lock();
+  panel_buttons(btn);
+  for (int e = 0; e < NE; e++)
+    panel_turn(e, plat_enc(e));
+  if(map_gesture.pending){
+   if(!syn.edit || help.held || syn.sel!=map_gesture.node || syn.field!=map_gesture.field)
+    map_gesture.pending=0;
+   else if((keys&(1u<<10)) && plat_ms()-map_gesture.started>=360){
+    map_gesture.pending=0;map_press(1);dirty_screen=1;
+   }
+  }
+  for (int k = 0; k < 27; k++)
+    if (((keys ^ keys_old) >> k) & 1) {
+      int v = (keys & (1u << k)) ? bound(touch_vel(k), 1, 127) : 0;
+      if(k<12 && syn.edit && help.held && v){
+        help.map=1;help.preview=k;dirty_screen=1;continue;
+      }
+      if(syn.edit && k<12 && (map_open||k==10)){
+       if(k==10)map_key(v,btn & (1u<<B_SEL));
+       continue;
+      }
+      if (arp && v) {
+        held_arp |= 1u << k;
+        syn.down[k] = 1;
+      } else {
+        held_arp &= ~(1u << k);
+        if (arp && !held_arp)
+          stop_step();
+        int before=syn.sel,marked=syn.mark;
+        if(v && k==5 && syn.edit && (btn&(1u<<B_SEL))){if(detach_scope()){edit_hint("Driver removed");continue;}int ok=layer_change(1);syn.failed=!ok;edit_hint(ok?"Layer removed":"Select a layer; keep one stack");continue;}
+        key(&syn, k, v);
+        if(v && syn.edit && k<12){
+          Node*n=&syn.g.n[before];
+          const char*msg=edit_done[k];
+          if(syn.failed){
+            msg="Edit refused. Check branch or slot";
+            if(k==1 && n->count>=cap(n->kind))msg="No free input on this block";
+            if(k==4 && syn.mark<0)msg="Mark a branch before Move";
+            if(k==5 && n->count>1)msg="Move inputs out before Delete";
+          }
+          int source=k==4?marked:syn.sel,slot=0;
+          if(!syn.failed && (k==1||k==4||k==7||k==8||k==9) && source>=0){
+            int dst=parent_id(&syn.g,source,&slot);
+            if(dst>=0){
+              static char route[48]; /* Both names come from the fixed kind table. */
+              char *end=route;const char*parts[]={kinds[syn.g.n[source].kind]," > ",kinds[syn.g.n[dst].kind],"   input "};
+              for(int j=0;j<4;j++)for(const char*t=parts[j];*t;t++)*end++=*t;
+              *end++='1'+slot;*end=0;msg=route;
+            }
+          }
+          edit_hint(msg);
+        }
+      }
+      if (recording && v && CURRENT_LENGTH < 16)
+        CURRENT_STEPS[CURRENT_LENGTH++] = syn.sent[k];
+      dirty_screen = 1;
+    }
+  static uint8_t pressure[27];
+  for (int k = 0; k < 27; k++) {
+    if (!syn.sent[k]) {
+      pressure[k] = 0;
+      continue;
+    }
+    uint8_t v = touch_pressure(k);
+    if (pressure[k] != v) {
+      pressure[k] = v;
+      syn.pressure = v;
+      plat_midi_send(0xA00Au | ((uint32_t)(syn.sent[k] - 1) << 16) |
+                         ((uint32_t)v << 24),
+                     TO_USB | TO_BLE);
+    }
+  }
+  keys_old = keys;
+  for (int i = 0; i < 32 && plat_midi_in(&pkt, &port); i++) {
+    int st = (pkt >> 8) & 255, x = (pkt >> 16) & 127, y = (pkt >> 24) & 127;
+    if ((st & 240) == 192 && x < 128)
+      recall_patch(x);
+    else if (st == 248) {
+      if(!external_sync)dirty_screen=1;
+      external_time = plat_ms();
+      external_sync = 1;
+      if ((playing || arp) && ++ticks >= 6) {
+        ticks = 0;
+        advance_step();
+      }
+      continue;
+    } else if (st == 252)
+      transport_off();
+    else if (st == 250) {
+      transport_off();
+      playing = CURRENT_LENGTH != 0;
+      ticks = 0;
+      external_time = plat_ms();
+      external_sync = 1;
+      if (playing)
+        advance_step();
+      next_step = plat_ms();
+    } else if ((st & 240) == 176 && (x == 120 || x == 123))
+      app_panic();
+    else
+      midi(&syn, port, st, x, y);
+    dirty_screen = 1;
+  }
+  uint32_t now = plat_ms();
+  if (external_sync && now - external_time > 600) {
+    external_sync = 0;
+    transport_off();
+    dirty_screen = 1;
+  }
+  if (!external_sync && (playing || arp) && (int32_t)(now - next_step) >= 0) {
+    advance_step();
+    next_step = now + 15000u / mem.tempo;
+  }
+  plat_unlock(f);
+  plat_leds(btn | (syn.edit ? 1u << B_EDIT : 0) |
+                (recording ? 1u << B_REC : 0) | (playing ? 1u << B_PLAY : 0) |
+                (arp ? 1u << B_ARP : 0),
+            keys | (syn.edit ? ((btn&(1u<<B_SEL)) ? (1u<<10) : 4095u) : 0));
+}
+void app_input_only(void) { panel_input(); }
+void app_ui_init(void) {
+  touch_on(1);
+  lcd_fill(0, 0, 240, 240, C_BLACK);
+  dirty_screen = 1;
+}
+#include "patch_usb.h"
+#include "lcd_motion.h"
+#include "branding.h"
+#include "live_lcd.h"
+#include "grid_lcd.h"
+#include "audio_stats.h"
+void app_say(const char *a, const char *b) {
+  cv_begin(240, 40, C_BLACK);
+  cv_text(8, 2, &FONT_B, a, C_HI);
+  cv_text(8, 21, &FONT_B, b, C_WHITE);
+  cv_blit(0, 200);
+}
+void app_frame(void) {
+  panel_input();
+  if (write_pending) {
+    Patch *p = slot_at(mem.current);
+    int master_only=!syn.edit && syn.page==1;
+    if(!master_only){p->g = syn.g;
+    p->algo = syn.algorithm;
+    memcpy(p->mac, syn.mac, 8);
+    }
+    if(valid(&syn.branch)||!graph_layout_ok(&mem.branch))mem.branch = syn.branch;
+    mem.octave = syn.oct;
+    mem.mono = syn.mono;
+    int b = mem.current / 8;
+    syn.failed =
+        (!master_only && plat_store_save(OBJ_BANK + b, &banks[b], sizeof banks[b]) != 0) ||
+        plat_store_save(OBJ_SETTINGS, &settings, sizeof settings) != 0;
+    write_pending = 0;
+    dirty_screen = 1;
+  }
+  feedback_poll();
+  int full=dirty_screen;dirty_screen=0;
+  if(!syn.edit && syn.page==1){if(full)master_grid();}
+  else {if(full || (motion.pending && plat_ms()-motion.last>=16))grid_render(full);
+  if(!full){feedback_blit();grid_values(0);}
+  mapped_readout(full);}
+  if(audio_stats.open && !help.map)stats_footer(full);
+}
+#ifdef PLAT_HOST
+int app_expect(const char *w, int *got) {
+  if (!strcmp(w, "effect"))
+    *got = chain.stage[master_sel].type;
+  else if (!strcmp(w, "wet"))
+    *got = chain.stage[master_sel].wet;
+  else if (!strcmp(w, "arp_style"))
+    *got = mem.style;
+  else if (!strcmp(w, "preset"))
+    *got = mem.current;
+  else if (!strcmp(w, "algo"))
+    *got = syn.algorithm;
+  else if (!strcmp(w, "sequence"))
+    *got = mem.seq;
+  else if (!strcmp(w, "gates"))
+    *got = active(&syn);
+  else if (!strcmp(w, "edit"))
+    *got = syn.edit;
+  else if (!strcmp(w, "octave"))
+    *got = syn.oct;
+  else if (!strcmp(w, "kind"))
+    *got = syn.g.n[syn.sel].kind;
+  else if (!strcmp(w, "running"))
+    *got = playing;
+  else if (!strcmp(w, "nodes")) {
+    *got = 0;
+    for (int i = 0; i < 16; i++)
+      *got += !!syn.g.n[i].kind;
+  } else
+    return 0;
+  return 1;
+}
+#endif

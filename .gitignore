@@ -1,0 +1,8 @@
+/work/*
+!/work/schema.wasm
+/app/build/
+/app/site/
+__pycache__/
+*.py[cod]
+/outputs/FM1-before-preset-set.json
+/outputs/FM1-Backup-before-presets.zip

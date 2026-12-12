@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "schema",
+  "name": "Schéma Sound-1",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["bluetooth-midi", "usb-audio-in", "usb-audio-out", "velocity", "pressure", "screen-reader"]
+  }
+}

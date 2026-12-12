@@ -1,0 +1,13 @@
+name = "SCHEMA"
+title = "Schéma Sound-1"
+id_prefix = "FM-1_84"
+usb_manufacturer = "Schema"
+usb_product = "Schema FM-1"
+ble = true
+ble_stack = "own"
+o2 = ["dsp.c"]
+words = "words.tsv"
+stack_check = true
+stack_bounds = ["walk=16", "render_node=16", "render_value=16"]
+ir_pass = "ir.py"
+
