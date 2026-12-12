@@ -1,6 +1,6 @@
 # Schéma Sound-1
 
-FM-1 firmware by **domj (Dominik Jancik)**. [Product site and simulator](https://schema-sound-1.vercel.app/) · [Hardware-tested release](https://github.com/domjancik/schema-fm1/releases/tag/v0.11.1) · [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY.md)
+FM-1 firmware by **domj (Dominik Jančík)**. [Product site and simulator](https://schema-sound-1.vercel.app/) · [Hardware-tested release](https://github.com/domjancik/schema-fm1/releases/tag/v0.11.1) · [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY.md)
 
 For the M-VAVE FM-1 pocket synth. **Experimental hardware build.** On one physical FM-1, Schéma 0.11.1 installed from stock V15 and CHIMERA Vocal 1.1.1, and stock V15 installed over Schéma. Each firmware answered over USB after reboot. The restored bank matched all 128 backed-up slots. Physical audio remains unverified in this run. [Hardware test record](outputs/FM1-Hub-hardware-test.md)
 
