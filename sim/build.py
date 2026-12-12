@@ -35,6 +35,18 @@ with ZipFile('outputs/FM1-Preset-Set.zip') as bank:
 dest.with_name('Schema-FM1-Orbit.html').write_text(template.replace('const gridDemo=false;', 'const gridDemo=8;').replace('@@ORBIT@@',json.dumps(orbit)),encoding='utf8')
 template=template.replace('@@ORBIT@@','null')
 dest.write_text(template,encoding='utf8')
+# Reuse the real front panel, firmware and audio worklet. The header has its own
+# disposable patch storage and keeps the rest of the simulator out of the tab order.
+hero_style = """<style>
+:root{color-scheme:dark}html,body{background:transparent;overflow:hidden}body> :not(.device,.hero-bar){display:none!important}
+body>.device{width:100%;margin:0;filter:none}.hero-bar{height:36px;display:flex;align-items:center;
+justify-content:space-between;font:12px system-ui;color:#b9cad5}.hero-bar button{color:#c0efdc;
+background:#101c25;border:1px solid #42525e;padding:4px 10px;border-radius:4px}
+</style>"""
+hero = template.replace('</head>',hero_style+'</head>').replace('const panelOnly=false;', 'const panelOnly=true;')
+hero = hero.replace('</body>', '<script>'+read(sim/'hero.js')+'</script></body>')
+hero = '\n'.join(line.rstrip() for line in hero.splitlines()).rstrip()+'\n'
+dest.with_name('Schema-FM1-Header.html').write_text(hero,encoding='utf8')
 print(dest,dest.stat().st_size)
 demo=dest.with_name('Schema-FM1-Grid-Demo.html')
 demo.write_text(template.replace('const gridDemo=false;', 'const gridDemo=true;'),encoding='utf8')
@@ -49,3 +61,13 @@ demo.write_text(template.replace('const gridDemo=false;', 'const gridDemo=true;'
 (dest.with_name('Schema-FM1-Effects.html')).write_text(template.replace('const gridDemo=false;', 'const gridDemo=6;'),encoding='utf8')
 
 (dest.with_name('Schema-FM1-Master.html')).write_text(template.replace('const gridDemo=false;', 'const gridDemo=7;'),encoding='utf8')
+
+# The library build obtains the boot image from the same emulated save path as SAVE.
+# A fresh source checkout can recreate it with presets/package_expansion.py.
+library_store=Path('work/preset-demo-store.json')
+if library_store.exists():
+    sys.path.insert(0,str(root/'presets'))
+    from build_set import gestures,sounds
+    entries=[dict(slot=i+14,name=s[0],macro=s[2],gesture=g) for i,(s,g) in enumerate(zip(sounds[10:],gestures))]
+    library=json.dumps(dict(entries=entries,store=json.loads(read(library_store))),separators=(',',':'))
+    dest.with_name('Schema-FM1-Presets.html').write_text(template.replace('const presetLibrary=null;', 'const presetLibrary='+library+';'),encoding='utf8')

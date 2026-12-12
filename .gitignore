@@ -6,3 +6,4 @@ __pycache__/
 *.py[cod]
 /outputs/FM1-before-preset-set.json
 /outputs/FM1-Backup-before-presets.zip
+/outputs/FM1-before-*.zip

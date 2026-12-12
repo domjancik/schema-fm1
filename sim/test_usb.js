@@ -11,6 +11,16 @@ function req(op,slot=0,data=[],bad=false){
 }
 assert.equal(req(0)[0],0);
 const initial=req(1)[1];assert.equal(initial.length,362);
+// Blank Schéma storage must expose the release bank through the normal slot API.
+const factoryFiles=fs.readdirSync('outputs/FM1-Preset-Set').filter(name=>name.endsWith('.json'));
+assert.equal(factoryFiles.length,18);
+for(const name of factoryFiles){
+ const slot=Number(name.slice(0,3))-1;
+ const expected=JSON.parse(fs.readFileSync('outputs/FM1-Preset-Set/'+name)).data;
+ const [status,actual]=req(2,slot);
+ assert.equal(status,0);
+ assert.deepEqual(actual,expected,'Factory slot '+(slot+1)+' must match '+name);
+}
 const prev=req(2,17)[1],neighbor=req(2,16)[1];e.schema_grid_demo(process.env.DRIVER_PATCH?3:2);let edited=req(1)[1];assert.notDeepEqual(edited,initial);
 assert.deepEqual(req(2,17)[1],prev);assert.equal(req(4,17,edited)[0],0);
 assert.deepEqual(req(2,17)[1],edited);assert.deepEqual(req(2,16)[1],neighbor);

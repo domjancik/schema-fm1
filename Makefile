@@ -35,3 +35,9 @@ target:
 
 verify: test sanitize host target
 .NOTPARALLEL:
+
+.PHONY: preset-videos
+preset-videos:
+	$(PY) presets/build_set.py
+	$(PY) sim/build.py
+	$(PY) presets/render_videos.py

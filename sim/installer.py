@@ -3,10 +3,10 @@ import base64, hashlib, json, re
 from pathlib import Path
 
 def build_installer(web, out, version):
-    pkg=out/'schema-sound-1-v0.11.1.fwsc'
+    pkg=out/f'schema-sound-1-v{version}.fwsc'
     raw=(pkg if pkg.exists() else Path('app/build/schema.fwsc')).read_bytes()
     sha=hashlib.sha256(raw).hexdigest()
-    if sha != '29b2b9ce1377fa103b793193a65ab2c683cc2a58e2f28d5fa863d2a28381729f':
+    if sha != '96ae35d9cefa50099ffe5bf49bc2033f25a933f5921e8139ef30b440d9ad82e6':
         raise ValueError('Review the new package before including it in the installer')
     page=(web/'installer.html').read_text(encoding='utf8')
     def script(name):

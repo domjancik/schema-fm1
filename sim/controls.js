@@ -4,11 +4,14 @@ const actions=['Insert','Input','Exchange','Mark','Move','Delete','Store','Recal
 const letters='awsedftgyhujkolp;zxcvbnm,./';
 const fields=['','Index Ratio Feedback Decay','Tune Wave Width Level','Rate Depth Offset Wave','Source CC Depth Offset','Lane Depth Offset','Level','Attack Decay Sustain Release','Cutoff Resonance Mode','A B C D','','','L1 L2 L3 L4','Offset','Drive Output Mix','Thresh Ratio Mix','Rate Depth Mix','Rate Depth Mix','Rate Depth Mix','Rate Depth Mix','Time Feedback Mix','Decay Damping Mix'];
 const ctx=$('lcd').getContext('2d'),pixels=ctx.createImageData(240,240);
+const panelOnly=false;
 const gridDemo=false;
 const orbit=@@ORBIT@@;
-const storeKey='schema-fm1-v1';
+const presetLibrary=null;
+const storeKey=presetLibrary?'schema-fm1-library-14-21':'schema-fm1-v1';
 let storage={},ac,node,gain,muted=false,master=2650,started=false,live=false,lastGraph='',snap,queue=[];
-try{storage=gridDemo?{}:JSON.parse(localStorage.getItem(storeKey)||'{}')||{}}catch{}
+try{storage=(panelOnly||gridDemo)?{}:JSON.parse(localStorage.getItem(storeKey)||'{}')||{}}catch{}
+if(presetLibrary && !Object.keys(storage).length)storage=presetLibrary.store;
 function status(t,bad=false){$('status').textContent=t;$('status').classList.toggle('error',bad)}
 function draw(fb){
  const d=pixels.data;
@@ -45,7 +48,7 @@ function frame({data:m}){
  const level=muted?0:Math.min(14,Math.ceil(Math.sqrt(m.peak)*34));
  meter.forEach((bar,i)=>bar.style.background=i<level?(i<11?'#289576':'#f65e27'):'#cecec7');
  if(m.store&&gridDemo)status('Demo changes stay in this session.');
- if(m.store&&!gridDemo)try{storage=m.store;localStorage.setItem(storeKey,JSON.stringify(storage));status('Saved in this browser · Preset '+(1+m.snap[8]))}catch{status('Storage unavailable. Keep this tab open to retain changes.',true)}
+ if(m.store&&!gridDemo&&!panelOnly)try{storage=m.store;localStorage.setItem(storeKey,JSON.stringify(storage));status('Saved in this browser · Preset '+(1+m.snap[8]))}catch{status('Storage unavailable. Keep this tab open to retain changes.',true)}
  update(m.snap,m.option,m.mapChoice,m.liveNumber)
 }
 async function start(){
@@ -233,6 +236,11 @@ function update(s,option,mapChoice=-1,liveNumber=-1){
  if(gridDemo===3){guide[0]='Follow the Osc branch';guide[1]='Start with Move left. Watch Osc cross FM6 and dock at the first input on Add. Delete removes Osc and selects Add. Add input puts Osc back. Each button presses the matching panel key.';$('progress').textContent='BRANCH EDITS';}
  if(gridDemo===4){guide[0]='L1 drives L2';guide[1]='Hold a right-hand key. The silent L1 LFO drives Osc Level in L2 through Above. Hold SEL (]) and turn SELECT to inspect L1, L2 or MIX.';$('progress').textContent='LAYERS';}
  if(gridDemo===2){guide[0]='Move across the stack';guide[1]='Press SEQ three times to reach the fourth branch. PLAY follows its output down the stack. Drag KNOB2 to change the selected value and watch the ruler follow.';$('progress').textContent='MOTION';document.querySelector('.help .eyebrow').textContent='Try the controls';}
+ if(presetLibrary){
+  const patch=presetLibrary.entries.find(entry=>entry.slot===s[8]+1);
+  $('library-slot').value=patch?String(patch.slot):'';
+  if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' Macro 1: '+patch.macro+'.';$('progress').textContent='SLOT '+patch.slot;}
+ }
  $('step').textContent=guide[0];$('instruction').textContent=guide[1];
  
  previousSelection=s[1];
@@ -294,4 +302,10 @@ if(gridDemo===3){
  }
  $('instruction').after(bar);
 }
-preview();
+if(presetLibrary){
+ const select=document.createElement('select');select.id='library-slot';select.setAttribute('aria-label','Sound preset');
+ for(const entry of presetLibrary.entries)select.add(new Option(entry.slot+' · '+entry.name,entry.slot));
+ select.onchange=()=>{send('turn',2,Number(select.value)-1-snap[8]);select.blur();};
+ $('step').before(select);document.querySelector('.help .eyebrow').textContent='Performance presets';
+}
+if(!panelOnly)preview();

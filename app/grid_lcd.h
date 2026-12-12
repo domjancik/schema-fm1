@@ -96,14 +96,27 @@ static void grid_values(int repaint){
   int v=raw<0?-1:choice==CONTINUOUS?(int)(raw+.5f):choice_index(choice,raw);
   if(v==badge[id].last && !repaint)continue;
   badge[id].last=v;
-  cv_begin(w,15,GRID_BG);
-  int x=2;
-  if(w>=92){cv_text(2,0,&FONT_XS,fields[syn.g.n[id].kind][f],GRID_MUTED);x=43;}
+  int left=repaint?badge[id].x:0,top=repaint?badge[id].y-28:0;
+  int kind=syn.g.n[id].kind;
+  uint16_t surface=grid_fill[grid_group(kind)];
+  if(!repaint)cv_begin(w,15,surface);
   const char *label=raw<0?"Idle":choice_label_at(&syn.g,id,f,raw);
-  if(!label && w>=49)label=property_units(syn.g.n[id].kind,f,raw);
-  if(label)cv_text(x,0,&FONT_XS,label,raw<0?GRID_MUTED:GRID_MINT);
-  else grid_fig(x,0,v,&FONT_XS,GRID_MINT);
-  cv_blit(badge[id].x,badge[id].y);
+  if(!label && w>=49)label=property_units(kind,f,raw);
+  if(!label)label=unit_text(v,0,"");
+  char short_label[16];
+  if(text_w(&FONT_XS,label)>w){
+   unsigned i=0;
+   while(label[i] && i+1<sizeof short_label){short_label[i]=label[i];i++;}
+   short_label[i]=0;
+   while(i && text_w(&FONT_XS,short_label)>w)short_label[--i]=0;
+   label=short_label;
+  }
+  int value_x=w-text_w(&FONT_XS,label);
+  const char *field=fields[kind][f];
+  if(w>=92 && text_w(&FONT_XS,field)+4<=value_x)
+   cv_text(left,top,&FONT_XS,field,GRID_MUTED);
+  cv_text(left+value_x,top,&FONT_XS,label,raw<0?GRID_MUTED:GRID_MINT);
+  if(!repaint)cv_blit(badge[id].x,badge[id].y);
  }
 }
 /* Refresh the mapped value and its ruler independently of the scope and tabs. */
@@ -122,30 +135,31 @@ static void mapped_readout(int full){
  int option=choice!=CONTINUOUS && value>=0?choice_index(choice,actual):-1;
  if(!full && value==last_value && option==last_option)return;
  last_value=value;last_option=option;
- cv_begin(68,23,GRID_BG);
+ int x=full?82:0,y=full?17:0;
+ if(!full)cv_begin(68,23,GRID_BG);
  const char *label=actual<0?"Idle":choice_label_at(&syn.g,syn.sel,syn.field,actual);
  if(!label)label=property_units(node->kind,syn.field,actual);
- if(label)cv_text(0,3,&FONT_XS,label,actual<0?GRID_MUTED:GRID_MINT);
- else {cv_text(0,4,&FONT_XS,"LIVE",GRID_MUTED);grid_fig(32,2,value,&FONT_B,GRID_MINT);}
- cv_blit(82,189);
- cv_begin(226,7,GRID_BG);
+ if(label)cv_text(x,y+3,&FONT_XS,label,actual<0?GRID_MUTED:GRID_MINT);
+ else {cv_text(x,y+4,&FONT_XS,"LIVE",GRID_MUTED);grid_fig(x+32,y+2,value,&FONT_B,GRID_MINT);}
+ if(!full){cv_blit(82,189);cv_begin(226,7,GRID_BG);}
+ x=full?7:0;y=full?41:0;
  uint16_t track=RGB(52,66,63);
  int stored;
  if(choice==CONTINUOUS){
-  cv_rect(0,2,226,3,track);
+  cv_rect(x,y+2,226,3,track);
   int width=bound((int)(actual*2.26f+.5f),0,226);
-  if(width)cv_rect(0,2,width,3,GRID_MINT);
+  if(width)cv_rect(x,y+2,width,3,GRID_MINT);
   stored=(p.v*225+50)/100;
  }else{
   int count=choice_count(choice);
   for(int i=0;i<count;i++){
-   int x=i*226/count;
-   cv_rect(x,2,(i+1)*226/count-x-2,3,i==option?GRID_MINT:track);
+   int start=i*226/count;
+   cv_rect(x+start,y+2,(i+1)*226/count-start-2,3,i==option?GRID_MINT:track);
   }
   stored=(2*choice_index(choice,p.v)+1)*226/(2*count);
  }
- cv_rect(bound(stored,0,224),0,2,7,RGB(247,180,95));
- cv_blit(7,213);
+ cv_rect(x+bound(stored,0,224),y,2,7,RGB(247,180,95));
+ if(!full)cv_blit(7,213);
 }
 static void grid_icon(int x,int y,int k,uint16_t ink){
  if(k==ADD||k==GAIN){aa_line(x,y+5,x+10,y+5,ink);aa_line(x+5,y,x+5,y+10,ink);}
@@ -216,11 +230,12 @@ static void grid_render(int full){
  const Node *patch=&syn.g.n[syn.g.root];
  if(syn.edit && patch->kind==LAYERS)layer_header(layer,patch->count);
  else{
-  cv_rect(7,8,4,12,GRID_MINT);brand_mask(12,6,SMALL_W,SMALL_H,brand_small,C_WHITE);
+  int brand_y=(27-SMALL_H)/2;
+  cv_rect(7,brand_y,3,SMALL_H,GRID_MINT);brand_mask(15,brand_y,SMALL_W,SMALL_H,brand_small,C_WHITE);
   if(patch->kind==LAYERS){
-   if(layer<0)cv_text(131,6,&FONT_XS,"MIX",GRID_MINT);
-   else{cv_text(131,6,&FONT_XS,"L",GRID_MINT);grid_fig(138,6,layer+1,&FONT_XS,GRID_MINT);}
-  }else cv_text(131,6,&FONT_XS,syn.edit?"EDIT":"PLAY",GRID_MINT);
+   if(layer<0)cv_text(136,6,&FONT_XS,"MIX",GRID_MINT);
+   else{cv_text(136,6,&FONT_XS,"L",GRID_MINT);grid_fig(143,6,layer+1,&FONT_XS,GRID_MINT);}
+  }else cv_text(136,6,&FONT_XS,syn.edit?"EDIT":"PLAY",GRID_MINT);
   cv_text(165,6,&FONT_XS,syn.fb.mode==2?"LIVE":syn.fb.mode?"METER":"OFF",syn.fb.mode?GRID_MINT:GRID_MUTED);
   grid_fig(210,5,mem.current+1,&FONT_B,C_WHITE);
  }
@@ -249,23 +264,26 @@ static void grid_render(int full){
   const Node *block=&syn.g.n[id];
   int mapped=block->p[0].lane||block->p[1].lane||block->p[2].lane||block->p[3].lane;
   int badge_w=0;
-  if(mapped && r-l>=65 && y+4>=0 && y+19<=144){
+  int value_room=r-6-(left+18+text_w(&FONT_B,kinds[k])+4);
+  if(mapped && value_room>=24 && y+8>=0 && y+23<=144){
    int field=0;while(field<3 && !block->p[field].lane)field++;
    if(sel==id && block->p[syn.field].lane)field=syn.field;
-   badge_w=r-l>=190?94:r-l>=110?49:24;
-   badge[id].width=badge_w;badge[id].field=field;badge[id].x=r-badge_w-3;
-   badge[id].y=28+y+4;badge[id].last=-2;
+   badge_w=value_room>=94?94:value_room>=49?49:24;
+   badge[id].width=badge_w;badge[id].field=field;badge[id].x=r-badge_w-6;
+   badge[id].y=28+y+8;badge[id].last=-2;
   }
   if(mapped&&w>=120){
    int line=0;for(int f=0;f<4;f++){int lane=block->p[f].lane;if(!lane)continue;
     int x=left+55+(line/2)*82,yy=y+1+(line%2)*14;line++;
     if(badge_w && f==badge[id].field){
      const char *source=lane>=9?kinds[syn.g.n[lane-9].kind]:map_names[lane];
-     if(x+48<=r-badge_w-3){cv_text(x,yy,&FONT_XS,"<",GRID_MUTED);cv_text(x+9,yy,&FONT_XS,source,C_WHITE);}
-    }else if(x+75<=r-(line%2?badge_w:0)){cv_text(x,yy,&FONT_XS,fields[k][f],GRID_MINT);cv_text(x+34,yy,&FONT_XS,"<",GRID_MUTED);cv_text(x+43,yy,&FONT_XS,(lane>=9?kinds[syn.g.n[lane-9].kind]:map_names[lane]),C_WHITE);}
+     int links=0;for(int h=0;h<4;h++)links+=block->p[h].lane!=0;
+     if(links==1)yy=y+8;
+     if(x+48<=r-badge_w-6){cv_text(x,yy,&FONT_XS,"<",GRID_MUTED);cv_text(x+9,yy,&FONT_XS,source,C_WHITE);}
+    }else if(x+75<=r-badge_w-6){cv_text(x,yy,&FONT_XS,fields[k][f],GRID_MINT);cv_text(x+34,yy,&FONT_XS,"<",GRID_MUTED);cv_text(x+43,yy,&FONT_XS,(lane>=9?kinds[syn.g.n[lane-9].kind]:map_names[lane]),C_WHITE);}
    }
   }else if(mapped && !badge_w)cv_text(r-13,y+2,&FONT_XS,"*",GRID_MINT);
-  else if(r-l>=102)grid_fig(r-20,y+8,id,&FONT_XS,edge);
+  else if(!mapped && r-l>=102)grid_fig(r-20,y+8,id,&FONT_XS,edge);
   if(syn.fb.mode && left>=0 && left+48<=240 && r-l>=30 && y+25>=0 && y+27<=144){
     int width=bound(r-l-14,1,48);
     meter_pos[id].x=left;meter_pos[id].y=28+y+25;meter_pos[id].w=width;
@@ -297,7 +315,7 @@ static void grid_render(int full){
  if(end>0&&end<142&&cx>2&&cx<238){cv_line(cx-3,end,cx,end+3,GRID_MUTED);cv_line(cx,end+3,cx+3,end,GRID_MUTED);}
  if(a.cols>cols){cv_rect(6,141,228,2,RGB(45,58,55));cv_rect(6+228*motion.xpx/(cw*a.cols),141,228*cols/a.cols,2,GRID_MINT);}
  if(a.rows>4){cv_rect(237,6,2,128,RGB(45,58,55));cv_rect(237,6+128*bound(motion.ypx,0,rh*a.rows)/(rh*a.rows),2,128*4/a.rows,GRID_MINT);}
- cv_blit(0,28);grid_values(1);}
+ grid_values(1);cv_blit(0,28);}
  if(audio_stats.open && !help.map)return;
  if(!full){if(!syn.g.n[sel].p[syn.field].lane&&!(buttons_old&(1u<<B_SEL))&&!map_open&&!help.map&&(redraw&2)&&syn.edit&&fields[syn.g.n[sel].kind][syn.field][0]){cv_begin(226,3,GRID_BG);ruler_strip(0,0,now);cv_blit(7,215);}return;}
  cv_begin(240,68,GRID_BG);cv_rect(0,0,240,1,RGB(62,78,74));
@@ -373,6 +391,7 @@ static void grid_render(int full){
    else grid_fig(114,19,p.v,&FONT_B,GRID_MINT);
    ruler_strip(7,43,now);
   }
+  mapped_readout(1);
   if(syn.fb.mode==2)feedback_scope(151,17);
   cv_text(7,50,&FONT_XS,"K1",GRID_MUTED);
   if(!count)cv_text(32,50,&FONT_XS,"No parameters",GRID_MUTED);

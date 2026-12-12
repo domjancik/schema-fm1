@@ -7,6 +7,7 @@ typedef struct {
   Graph g;
   uint8_t mac[8], algo;
 } Patch;
+#include "factory_bank.h"
 typedef struct {
   uint32_t magic;
   uint8_t seq, effect, style, lengths[16], patterns[16][16];
@@ -188,6 +189,12 @@ void app_init(void) {
     bank->magic = 0x53425000u + b;
     for (int j = 0; j < 8; j++) {
       Patch *p = &bank->patches[j];
+      unsigned slot = b * 8 + j + 1;
+      unsigned factory = slot - FIRST_FACTORY_SLOT;
+      if (factory < sizeof factory_patches / sizeof factory_patches[0]) {
+        memcpy(p, factory_patches[factory], sizeof *p);
+        continue;
+      }
       p->g = syn.g;
       p->algo = (b * 8 + j) % 32;
       p->g.n[0].p[0].v = 42 + 6 * j;
@@ -575,8 +582,7 @@ void app_frame(void) {
   int full=dirty_screen;dirty_screen=0;
   if(!syn.edit && syn.page==1){if(full)master_grid();}
   else {if(full || (motion.pending && plat_ms()-motion.last>=16))grid_render(full);
-  if(!full){feedback_blit();grid_values(0);}
-  mapped_readout(full);}
+  if(!full){feedback_blit();grid_values(0);mapped_readout(0);}}
   if(audio_stats.open && !help.map)stats_footer(full);
 }
 #ifdef PLAT_HOST
