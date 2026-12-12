@@ -40,4 +40,5 @@ verify: test sanitize host target
 preset-videos:
 	$(PY) presets/build_set.py
 	$(PY) sim/build.py
+	node sim/render_hub.js
 	$(PY) presets/render_videos.py
