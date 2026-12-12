@@ -2,6 +2,10 @@
 
 FM-1 firmware by **domj (Dominik Jančík)**. [Product site and simulator](https://schema-sound-1.vercel.app/) · [Hardware-tested release](https://github.com/domjancik/schema-fm1/releases/tag/v0.11.1) · [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY.md)
 
+| Patch routing | Orbit PWM · live Width | Master FX |
+|:---:|:---:|:---:|
+| ![Touching blocks in the FM-1 patch editor](outputs/Grid-240.png) | ![Oscillator Width driven by an LFO, with its live value and waveform](outputs/Orbit-PWM-live.png) | ![Dry and delay branches joining at the master Mix block](outputs/Master-FX-grid.png) |
+
 For the M-VAVE FM-1 pocket synth. **Experimental hardware build.** On one physical FM-1, Schéma 0.11.1 installed from stock V15 and CHIMERA Vocal 1.1.1, and stock V15 installed over Schéma. Each firmware answered over USB after reboot. The restored bank matched all 128 backed-up slots. Physical audio remains unverified in this run. [Hardware test record](outputs/FM1-Hub-hardware-test.md)
 
 The offline simulator includes an **Install on USB FM-1** link for Chrome or Edge. Keep the simulator and installer HTML files together. Installation replaces firmware and can erase data. No programmer, updater command, device probe or device connection is part of the build or tests. The project uses a new storage layout. Running it could overwrite stock settings or patches. A valid package checksum cannot establish hardware compatibility.
