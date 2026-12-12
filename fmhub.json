@@ -10,5 +10,6 @@
   "image": "outputs/Schema-Hub.png",
   "color": "#83F2C7",
   "sounds": "own",
-  "author": "domj (Dominik Jančík)"
+  "author": "domj (Dominik Jančík)",
+  "verify": "hub-abfe9591"
 }
