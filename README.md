@@ -1,41 +1,38 @@
 # Schéma Sound-1
 
-Schéma Sound-1 turns the **M-VAVE FM-1** into a modular pocket synth. Build a patch on the instrument’s screen, from a single six-operator FM voice to layers of oscillators with independent envelopes and effects.
+**Build the signal chain as you play it on the M-VAVE FM-1.** Start with one oscillator. Insert a mixer beneath it, add an FM voice alongside it, then decide whether they should share an envelope or each have their own. You make those decisions by placing blocks on the FM-1’s screen.
 
-[Play the presets](https://schema-sound-1.vercel.app/Schema-FM1-Presets.html) · [Open the simulator](https://schema-sound-1.vercel.app/Schema-FM1.html) · [Install on your FM-1](https://schema-sound-1.vercel.app/#install)
+[Edit a two-branch patch](https://schema-sound-1.vercel.app/Schema-FM1-Branches.html) · [Explore the presets](PRESETS.md) · [Install on the FM-1](https://schema-sound-1.vercel.app/#install)
 
-| Patch routing | Pulse width modulation | Master effects |
+| Two branches, one envelope | A stack attached to Width | A shared master delay |
 |:---:|:---:|:---:|
-| ![FM6 and Osc feeding Add and ADSR](outputs/Grid-240.png) | ![Orbit PWM showing the current pulse width and waveform](outputs/Orbit-PWM-live.png) | ![Dry and delayed signals joining at Mix](outputs/Master-FX-grid.png) |
+| ![FM6 and Osc touch the top of Add, with ADSR below](outputs/Grid-240.png) | ![Orbit PWM showing the oscillator’s live pulse width](outputs/Orbit-PWM-live.png) | ![Dry and delayed signals meet at Mix](outputs/Master-FX-grid.png) |
 
-## Try Orbit PWM
+## The grid is the patch
 
-[Open Orbit PWM in your browser](https://schema-sound-1.vercel.app/Schema-FM1-Orbit.html) and hold **K** to play a note. An LFO sweeps the oscillator’s pulse width. Watch **Width** change on the oscillator and listen to the tone shift as the pulse narrows.
+Read the first screen from top to bottom. **Add** spans both sources because it takes both as inputs. **ADSR** sits under Add, so it shapes the whole mix. Follow the joins along the edges of the blocks to see where each signal goes.
 
-Press **Map** to open the LFO attached to Width. Select **Rate** with KNOB1, then turn KNOB2 to speed up or slow down the sweep. Press **SEL + PLAY** to return to the oscillator.
+[Open that patch in the simulator](https://schema-sound-1.vercel.app/Schema-FM1-Branches.html). **Osc** is already selected. Play a few notes on the right side of the keyboard, then try these two edits.
 
-## Build a patch
+1. **Fade in just the oscillator.** Press **ENV**, then **Insert**. A second ADSR fits between Osc and Add. Turn **KNOB2** up to lengthen its attack. Play another note. FM6 sounds immediately and the oscillator swells in behind it.
+2. **Turn the mixer into a ring modulator.** Press **PLAY** to follow the new envelope down to Add. Turn **ALGORITHM** to **Multiply** and press **Exchange**. Both branches stay connected. Now the slow attack fades in the multiplied signal itself. Press **Undo** to hear the blend again.
 
-Read the grid from top to bottom. Each block takes its inputs from the blocks touching its upper edge. In the first screenshot, **Add** mixes FM6 and Osc, then **ADSR** shapes the volume of each note.
+**Insert** puts a block in the path you’re following. **Input** opens a parallel branch. **Mark** and **Move** take a whole branch to a different input, including everything feeding it. **Store** and **Recall** give you an independent copy to reshape.
 
-- **Create** a signal with an oscillator, FM6 or an LFO.
-- **Modify** it with an envelope, filter, distortion, chorus or delay.
-- **Combine** branches with Add or Multiply, or use one layer to modulate another.
+On the FM-1, press **EDIT** to turn the leftmost 12 keys into editing commands. Hold **EDIT** to see the key map. The other 15 keys keep playing.
 
-Press **EDIT** to turn the leftmost 12 keys into editing shortcuts. Hold **EDIT** to see the shortcuts on the display. The remaining keys stay playable while you work.
+## A parameter can have its own signal chain
 
-## Perform and save
+In [Orbit PWM](https://schema-sound-1.vercel.app/Schema-FM1-Orbit.html), press **Map** on **Width**. You’re now editing the LFO that moves the oscillator’s pulse width. The LFO’s own parameters can take stacks too. In [Bowed Wire](PRESETS.md#bowed-wire), an envelope gradually raises the LFO’s depth. Hold one note until it starts moving, then play another. The new note starts steady.
 
-Assign up to eight macros to a patch or give a parameter its own stack of blocks. Each note can have its own modulation, so a new note can open its filter while an earlier one fades.
+To share a signal across several parameters, put it in a layer. [Folded Brass](PRESETS.md#folded-brass) uses a silent layer to open a filter and narrow a pulse wave with the same envelope. Each key starts its own copy of that gesture.
 
-Record a phrase of up to 16 steps and switch presets as it loops. The master effects stay in place, so the last note’s reverb can ring over the next sound.
+## Where the patch ends
 
-Use the **USB patch manager** in the simulator to back up presets, edit a copy in the browser and audition it on the FM-1 before saving.
+A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) hears the whole instrument. Start the sequence and change presets. The old sound’s repeats carry over into the new one.
 
-## Install
+[Control reference](outputs/Guide.md) · [Simulator and USB patch manager](https://schema-sound-1.vercel.app/Schema-FM1.html) · [Firmware releases](https://github.com/domjancik/schema-fm1/releases) · [Build from source](DEVELOPMENT.md)
 
-Schéma Sound-1 is independent firmware for the M-VAVE FM-1. **Back up your presets and settings before installing.** Replacing the firmware can erase them. Schéma uses its own patch format.
-
-[Installation guide](https://schema-sound-1.vercel.app/#install) · [Firmware releases](https://github.com/domjancik/schema-fm1/releases) · [Controls and patching](outputs/Guide.md) · [Build from source](DEVELOPMENT.md)
+**Before installing**, back up your presets and settings. Schéma uses its own patch format and installing firmware can erase existing data.
 
 Made by **domj (Dominik Jančík)** · [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY.md)

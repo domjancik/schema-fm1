@@ -73,9 +73,9 @@ To use the nearest upper layer as a modulation source, hold Map on the receiving
 
 Open **Schema-FM1-Layers.html** for a playable example. L1 contains an LFO and its speaker mix is zero. L2 uses Above to drive Osc Level between 10 and 95, then applies ADSR. Hold a right-hand key to hear the change. The selected Above block shows FROM L1 on the device display. **Layer-Above.json** is the same patch for the patch manager. Layered patches require v0.4.0 or later. Back up patches before downgrading.
 
-## Performance presets 14–21
+## Presets
 
-Open `outputs/Schema-FM1-Presets.html` to audition eight patches, starting with Folded Brass. Use the sound picker or PRESET, play a right-hand key, and turn K1 in macro bank 1. Each patch has a playing suggestion beside the panel. The demo has its own browser storage. The complete importable set is in `outputs/FM1-Preset-Set.zip`. Extract an individual JSON for the patch manager. `outputs/FM1-Presets-14-21.wav` plays the eight additions in order.
+[Explore the 18 patches, their macro assignments and example signal chains](../PRESETS.md).
 
 ## Offline browser instrument
 
