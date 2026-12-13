@@ -1,10 +1,16 @@
 # Building Schéma Sound-1
 
+## Repository
+
+Work in this checkout. The `main` branch tracks [domjancik/schema-fm1](https://github.com/domjancik/schema-fm1) directly. Commit here and run `git push` to publish. Create release tags on the pushed commit and attach the matching FWSC from `outputs/`. Keep the Hub manifest at the repository root.
+
+The simulator, installer and versioned firmware are checked in so deployments can read a single Git revision. Keep private saves and tools in `work/`. Only `work/schema.wasm` is tracked there. When adding a new distribution asset, check the allowlists in `.gitignore` and `sim/deploy_site.py`.
+
 ## Publish a matching firmware and simulator
 
 When the firmware or simulator engine changes, increment `SCHEMA_VERSION` in `app/version.h`. With the toolchain below and Zig on PATH (or set `ZIG`), run `make release`. It builds and checks the FM-1 package, compiles the same sources for the browser and updates the installer, demos and download link. Commit the generated files including `outputs/release.json` and `work/schema.wasm` together.
 
-For browser layout changes alone, use `python sim/build.py --pack`. It checks the source and binary hashes before reusing a build. On the linked deployment machine, `python sim/deploy_site.py --check` validates the committed snapshot without publishing. The local main branch deployment hook runs those checks before uploading.
+For browser layout changes alone, use `python sim/build.py --pack`. It checks the source and binary hashes before reusing a build. `python sim/deploy_site.py --check` validates the committed snapshot without publishing. The local main branch deployment hook runs those checks before uploading.
 
 ## Reproduce locally
 
@@ -73,4 +79,4 @@ These figures describe an earlier development build. See [release.json](outputs/
 
 After each tested change on main, commit the rebuilt offline pages and other changed assets. This workspace uses a local Git post-commit hook to run `python -X utf8 sim/deploy_site.py --production`. It deploys the committed website to [Schéma Sound-1](https://schema-sound-1.vercel.app/) and compares live assets to the staged copies. A failed hook leaves the commit intact. Check its output and retry the same command if necessary.
 
-Use `python -X utf8 sim/deploy_site.py --check` to verify the committed site offline. Deployment reads the project link from `work/vercel-release/schema-sound-1/.vercel/project.json`. The firmware, installer and simulator all come from the same committed snapshot. Publish the matching FWSC as a separate GitHub release.
+Use `python -X utf8 sim/deploy_site.py --check` to verify the committed site offline. Deployment reads the project link from `work/.vercel/project.json`. The firmware, installer and simulator all come from the same committed snapshot. Publish the matching FWSC as a separate GitHub release.

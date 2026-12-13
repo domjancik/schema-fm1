@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-LINK = ROOT / 'work/vercel-release/schema-sound-1/.vercel/project.json'
+LINK = ROOT / 'work/.vercel/project.json'
 SITE = 'https://schema-sound-1.vercel.app/'
 INSTALLER = 'Install-Schema-FM1.html'
 ASSETS = [
@@ -29,11 +29,6 @@ def git(*args):
 def stage(dest, revision):
     def snapshot(path):
         return git('show', f'{revision}:{path}')
-    config = json.loads(LINK.read_text())
-    if config['projectId'] != 'prj_Reme2LNhtRUv5Ltj3whuxWYJWv0b':
-        raise ValueError('Unexpected Vercel project')
-    (dest/'.vercel').mkdir()
-    shutil.copyfile(LINK, dest/'.vercel/project.json')
     version = release.version_of(snapshot)
     firmware = release.package(version)
     for name in [*ASSETS,firmware]:
@@ -81,6 +76,11 @@ def main():
             return
         if '--production' not in sys.argv:
             raise SystemExit('Choose --check or --production')
+        config = json.loads(LINK.read_text())
+        if config['projectId'] != 'prj_Reme2LNhtRUv5Ltj3whuxWYJWv0b':
+            raise ValueError('Unexpected Vercel project')
+        (dest/'.vercel').mkdir()
+        shutil.copyfile(LINK, dest/'.vercel/project.json')
         npx=shutil.which('npx.cmd') or shutil.which('npx')
         if not npx:
             raise SystemExit('Vercel deployment requires npx')
