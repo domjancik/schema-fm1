@@ -33,7 +33,7 @@ To share a signal across several parameters, put it in a layer. [Folded Brass](P
 
 ## Where the patch ends
 
-A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) hears the whole instrument. Start the sequence and change presets. The old sound’s repeats carry over into the new one.
+A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) processes the full mix. Switching presets leaves the master effects running, so the delay can finish repeating notes from the previous preset.
 
 [Control reference](outputs/Guide.md) · [Patch manager](https://schema-sound-1.vercel.app/Schema-FM1.html#patches) · [Firmware releases](https://github.com/domjancik/schema-fm1/releases) · [Build from source](DEVELOPMENT.md)
 

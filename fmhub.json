@@ -1,6 +1,6 @@
 {
   "displayname": "Schéma Sound-1",
-  "what": "Build FM and oscillator patches from touching blocks on the M-VAVE FM-1. Give each note its own envelopes and modulation, sequence a phrase, and switch presets while a shared effects stack keeps ringing.",
+  "what": "Build and reroute patches on the FM-1’s block grid as you play. Combine an FM voice with an oscillator, give each its own envelope, and attach modulation stacks to individual parameters.",
   "kinds": [
     "synth"
   ],
