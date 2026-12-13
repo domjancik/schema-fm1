@@ -212,7 +212,7 @@ static void grid_render(int full){
   cv_text(165,6,&FONT_XS,syn.fb.mode==2?"LIVE":syn.fb.mode?"METER":"OFF",syn.fb.mode?GRID_MINT:GRID_MUTED);
   grid_fig(210,5,mem.current+1,&FONT_B,C_WHITE);
  }
- cv_rect(0,27,240,1,RGB(48,64,61));cv_blit(0,0);}
+ cv_rect(0,27,240,1,RGB(48,64,61));brand_grid_blit(0);}
  if(full||(redraw&1)){
  memset(meter_pos,0,sizeof meter_pos);
  memset(badge,0,sizeof badge);
@@ -303,7 +303,7 @@ static void grid_render(int full){
  if(end>0&&end<142&&cx>2&&cx<238){cv_line(cx-3,end,cx,end+3,GRID_MUTED);cv_line(cx,end+3,cx+3,end,GRID_MUTED);}
  if(a.cols>cols){cv_rect(6,141,228,2,RGB(45,58,55));cv_rect(6+228*motion.xpx/(cw*a.cols),141,228*cols/a.cols,2,GRID_MINT);}
  if(a.rows>4){cv_rect(237,6,2,128,RGB(45,58,55));cv_rect(237,6+128*bound(motion.ypx,0,rh*a.rows)/(rh*a.rows),2,128*4/a.rows,GRID_MINT);}
- grid_values(1);cv_blit(0,28);}
+ grid_values(1);brand_grid_blit(28);}
  if(audio_stats.open && !help.map)return;
  if(!full){if(!picker.active&&!syn.g.n[sel].p[syn.field].lane&&!(buttons_old&(1u<<B_SEL))&&!map_open&&!help.map&&(redraw&2)&&syn.edit&&fields[syn.g.n[sel].kind][syn.field][0]){cv_begin(226,3,GRID_BG);ruler_strip(0,0,now);cv_blit(7,215);}return;}
  cv_begin(240,68,GRID_BG);cv_rect(0,0,240,1,RGB(62,78,74));
@@ -427,5 +427,5 @@ static void grid_render(int full){
   cv_text(7,49,&FONT_XS,syn.failed?"SAVE FAILED":recording?"RECORD":playing?"SEQUENCE PLAY":arp?"ARP ON":"EDIT   STACK",GRID_MINT);
   if(syn.fb.mode==2)feedback_scope(151,42);else {cv_text(163,49,&FONT_XS,"BPM",GRID_MUTED);grid_fig(202,49,mem.tempo,&FONT_XS,C_WHITE);}
  }
- cv_blit(0,172);
+ brand_grid_blit(172);
 }

@@ -37,7 +37,19 @@ function preview(){
  if(gridDemo===9)showTaps([0,1,2].map(i=>e.schema_ripple(i,-1)));
  const readyFrame=new Uint16Array(e.memory.buffer,e.web_fb(),57600).slice();
  draw(new Uint16Array(e.memory.buffer,e.schema_splash_pixels(),57600));
- setTimeout(()=>{if(!live)draw(readyFrame);document.body.dataset.boot='ready'},700);
+ const frame=new Uint16Array(e.memory.buffer,e.web_fb(),57600);
+ const begin=performance.now()+520;
+ function animate(now){
+   if(!started && now<begin){requestAnimationFrame(animate);return}
+   if(!started){
+     frame.set(readyFrame);
+     const more=e.schema_intro(Math.floor(now-begin));
+     draw(frame);
+     if(more){requestAnimationFrame(animate);return}
+   }else if(!live)draw(readyFrame);
+   document.body.dataset.boot='ready'
+ }
+ requestAnimationFrame(animate);
  const addr=e.schema_live_label(),bytes=new Uint8Array(e.memory.buffer);
  update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),385).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
 }

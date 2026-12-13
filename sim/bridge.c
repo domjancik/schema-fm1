@@ -6,6 +6,21 @@ EXPORT int schema_picker(void){return picker.active?picker.op:-1;}
 EXPORT int schema_map_choice(void){return map_open?map_choice:-1;}
 EXPORT const char *schema_option_label(void){return choice_label(&syn.g,syn.sel,syn.field);}
 EXPORT const uint16_t *schema_splash_pixels(void){return splash_fb;}
+/* The browser supplies a fresh copy of the settled patch beneath each wipe. */
+EXPORT int schema_intro(int t){
+ if(t>=BRAND_END)return 0;
+ if(t<BRAND_JOIN)brand_intro(t);
+ else {
+  brand_radius=1+170*brand_ease(t-BRAND_JOIN,BRAND_END-BRAND_JOIN)/256;
+  for(int top=0;top<240;top+=120){
+   cv_begin(240,120,BRAND_BG);
+   memcpy(cv_px,fb+240*top,240*120*sizeof(uint16_t));
+   brand_grid_blit(top);
+  }
+  brand_radius=0;
+ }
+ return 1;
+}
 EXPORT const unsigned char *schema_snapshot(void) {
     static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS];
     const unsigned char header[] = {syn.edit, syn.sel, syn.choice, syn.field,

@@ -483,14 +483,19 @@ static void panel_lights(uint32_t btn,uint32_t keys){
  plat_lights(b,keys,all&~b,dim&~(mid|keys),2);
  plat_lights_mid(0,mid&~keys);
 }
+static int boot_pending;
 static void panel_input(void) {
   touch_poll();
   uint32_t keys = touch_keys(), btn = plat_buttons(), pkt;
   int port;
   uint32_t f = plat_lock();
+  if(keys || btn)boot_pending=0;
   panel_buttons(btn);
-  for (int e = 0; e < NE; e++)
-    panel_turn(e, plat_enc(e));
+  for (int e = 0; e < NE; e++) {
+    int delta=plat_enc(e);
+    if(delta)boot_pending=0;
+    panel_turn(e, delta);
+  }
   if(map_gesture.pending){
    if(!syn.edit || picker.active || help.held || syn.sel!=map_gesture.node || syn.field!=map_gesture.field)
     map_gesture.pending=0;
@@ -572,6 +577,7 @@ static void panel_input(void) {
   keys_old = keys;
   for (int i = 0; i < 32 && plat_midi_in(&pkt, &port); i++) {
     int st = (pkt >> 8) & 255, x = (pkt >> 16) & 127, y = (pkt >> 24) & 127;
+    if ((st & 240) == 144 || (st & 240) == 192)boot_pending=0;
     if ((st & 240) == 192 && x < 128)
       recall_patch(x);
     else if (st == 248) {
@@ -616,9 +622,10 @@ static void panel_input(void) {
   panel_lights(btn,keys);
 }
 void app_input_only(void) { panel_input(); }
+
 void app_ui_init(void) {
   touch_on(1);
-  lcd_fill(0, 0, 240, 240, C_BLACK);
+  if(!boot_pending)lcd_fill(0, 0, 240, 240, C_BLACK);
   dirty_screen = 1;
 }
 #include "patch_usb.h"
@@ -653,6 +660,22 @@ void app_frame(void) {
     dirty_screen = 1;
   }
   feedback_poll();
+  if(boot_pending){
+    static uint32_t start,last;
+    uint32_t now=plat_ms();
+    if(boot_pending==1){start=now;last=now-16;boot_pending=2;}
+    uint32_t t=now-start;
+    if(t<BRAND_END){
+      if(now-last<16)return;
+      last=now;
+      if(t<BRAND_JOIN){brand_intro(t);return;}
+      brand_radius=1+170*brand_ease(t-BRAND_JOIN,BRAND_END-BRAND_JOIN)/256;
+      grid_render(1);
+      brand_radius=0;
+      return;
+    }
+    boot_pending=0;
+  }
   int full=dirty_screen;dirty_screen=0;
   if(!syn.edit && syn.page==1){
     if(full || (fx_view.pending && !audio_stats.open && plat_ms()-fx_view.last>=16))

@@ -1,6 +1,6 @@
 {
-  "version": "0.13.2",
-  "sources": "c0ce5d0735853744b735ee20f977abeec6ee3edeee4a2fe4eb167935d16a93d1",
-  "firmware": "5a0086e450aae249e485c2ed75c9884e1c0f4af16ad57d8c01c7315598e2299a",
-  "wasm": "2d3c8853f7137f669810e3cd50fa11f71f3a43b4f59c1bd79edad7b6d0496624"
+  "version": "0.13.3",
+  "sources": "253b7d5d023ee8c216d3a36dabfe236ee7ca8887de3357cff650c12372df2d79",
+  "firmware": "6ddcddfc61997976cefc47c9ae08fca80155296eaa1ba9fba07153a864186fc6",
+  "wasm": "8b64a7b2055a615d802606f93777f136df43bd4085a772dda9804c9d34149d2b"
 }
