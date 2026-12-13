@@ -1,16 +1,18 @@
 # Schéma Sound-1
 
-**Build the signal chain as you play it on the M-VAVE FM-1.** Start with one oscillator. Insert a mixer beneath it, add an FM voice alongside it, then decide whether they should share an envelope or each have their own. You make those decisions by placing blocks on the FM-1’s screen.
+**Schéma Sound-1 is alternative firmware that turns the M-VAVE FM-1 into a modular synth.** You build sounds by connecting blocks on the instrument’s screen. The right side of the keyboard stays playable while you edit.
+
+Imagine a bright FM bell over a low bass note. Put a delay below the mixer and both sounds echo. Move it just below the bell and the bass stays tight while the bell repeats.
 
 [Edit a two-branch patch](https://schema-sound-1.vercel.app/Schema-FM1-Branches.html) · [Explore the presets](PRESETS.md) · [Install on the FM-1](https://schema-sound-1.vercel.app/#install)
 
-| Two branches, one envelope | A stack attached to Width | A shared master delay |
+| Two branches, one envelope | A moving pulse wave | Delay on the full mix |
 |:---:|:---:|:---:|
 | ![FM6 and Osc touch the top of Add, with ADSR below](outputs/Grid-240.png) | ![Orbit PWM showing the oscillator’s live pulse width](outputs/Orbit-PWM-live.png) | ![Dry and delayed signals meet at Mix](outputs/Master-FX-grid.png) |
 
 ## The grid is the patch
 
-Read the first screen from top to bottom. **Add** spans both sources because it takes both as inputs. **ADSR** sits under Add, so it shapes the whole mix. Follow the joins along the edges of the blocks to see where each signal goes.
+Read the first screen from top to bottom. **Add** spans both sources because it takes both as inputs. **ADSR** controls how quickly the sound fades in and out. Here it sits below Add, so it shapes both sounds together. Follow the joins along the edges of the blocks to see where each signal goes.
 
 [Open that patch in the simulator](https://schema-sound-1.vercel.app/Schema-FM1-Branches.html). **Osc** is already selected. Play a few notes on the right side of the keyboard, then try these two edits.
 
@@ -27,11 +29,11 @@ In [Orbit PWM](https://schema-sound-1.vercel.app/Schema-FM1-Orbit.html), press *
 
 To share a signal across several parameters, put it in a layer. [Folded Brass](PRESETS.md#folded-brass) uses a silent layer to open a filter and narrow a pulse wave with the same envelope. Each key starts its own copy of that gesture.
 
-## One envelope, three arrivals
+## One key, three notes
 
-[Try Ripple Triad in the offline simulator](outputs/Schema-FM1-Ripple.html). One silent layer shapes three oscillator levels. Drag the fifth and octave past each other to change their order. **Lag** reads earlier points on the same envelope. **Wait** starts a whole branch later, including its own oscillator and envelope. [Explore all five timing patches](PRESETS.md#timing-presets).
+[Play Ripple Triad in your browser](https://schema-sound-1.vercel.app/Schema-FM1-Ripple.html). One key plays a root, a fifth and an octave in quick succession. Drag the fifth and octave past each other to change their order. **Lag** reads earlier points on the same envelope. **Wait** starts a whole branch later, including its own oscillator and envelope. [Explore all five timing patches](PRESETS.md#timing-presets).
 
-## Where the patch ends
+## Delay on one sound or the whole mix
 
 A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) processes the full mix. Switching presets leaves the master effects running, so the delay can finish repeating notes from the previous preset.
 
