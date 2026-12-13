@@ -1,8 +1,10 @@
 /* Discrete parameter values use the patch's original 0..100 encoding. */
 typedef enum { CONTINUOUS, OSC_WAVE, LFO_WAVE, FILTER_MODE, MIDI_SOURCE,
-               MACRO_LANE, LAYER_OFFSET } ParameterChoice;
+               MACRO_LANE, LAYER_OFFSET, TIME_SYNC, REPEAT_COUNT } ParameterChoice;
 
 static ParameterChoice parameter_choice(int kind, int field){
+ if((kind==LAG||kind==WAIT||kind==GLIDE)&&field==1)return TIME_SYNC;
+ if(kind==WAIT&&field==2)return REPEAT_COUNT;
  if(kind==OSC && field==1)return OSC_WAVE;
  if(kind==LFO && field==3)return LFO_WAVE;
  if(kind==FILTER && field==2)return FILTER_MODE;
@@ -15,6 +17,7 @@ static ParameterChoice parameter_choice(int kind, int field){
 
 static int choice_count(ParameterChoice choice){
  switch(choice){
+ case TIME_SYNC:case REPEAT_COUNT:return 5;
  case MACRO_LANE:return 8;
  case OSC_WAVE:case LFO_WAVE:return 4;
  case FILTER_MODE:case MIDI_SOURCE:case LAYER_OFFSET:return 3;
@@ -40,6 +43,8 @@ static int step_choice(ParameterChoice choice,int value,int delta){
 
 static const char *choice_label_at(const Graph *g,int id,int field,float value){
  const Node *node=&g->n[id];
+ if((node->kind==LAG||node->kind==WAIT||node->kind==GLIDE) && field==0 && node->p[1].v>=13)
+  return "Synced";
  ParameterChoice choice=parameter_choice(node->kind,field);
  if(choice==CONTINUOUS)return 0;
  int index=choice_index(choice,value);
@@ -52,6 +57,8 @@ static const char *choice_label_at(const Graph *g,int id,int field,float value){
  case LFO_WAVE:if(index==2)return "Square"; /* fixed half-cycle */
  case OSC_WAVE:return wave[index];
  case FILTER_MODE:return mode[index];
+ case TIME_SYNC:return ((const char*[]){"Free","1/32","1/16","1/8","1/8 dot"})[index];
+ case REPEAT_COUNT:return ((const char*[]){"Off","1","2","3","4"})[index];
  case MIDI_SOURCE:return source[index];
  case MACRO_LANE:return macro[index];
  case LAYER_OFFSET:return above[index];

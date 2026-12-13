@@ -50,7 +50,7 @@ with sync_playwright() as pw:
  p.wait_for_timeout(160)
  (out/'Map-source.png').write_bytes(base64.b64decode(p.locator('#lcd').evaluate("c=>c.toDataURL().split(',')[1]")))
  p.locator('button:text-is("Map")').click();p.wait_for_function("document.querySelector('#tree').innerText.includes('Width ← Macro 1')")
- p.locator('#patch-manager summary').click();p.locator('[data-pm="sim"]').click();p.wait_for_function('pmClip?.length===362')
+ p.locator('#patch-manager summary').click();p.locator('[data-pm="sim"]').click();p.wait_for_function('pmClip?.length===362 && !pmBusy')
  assert p.evaluate('pmValidate(pmClip)')==5
  # Width now has Macro 1. Move left past Driver stack to the upper layer.
  p.locator('#patch-manager summary').click()

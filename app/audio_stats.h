@@ -58,12 +58,19 @@ static void stats_footer(int repaint){
  cv_text(6,65,&FONT_XS,"RAM",GRID_MUTED);stats_num(31,65,(ram+1023)/1024,C_WHITE);
  cv_text(46,65,&FONT_XS,"/96",GRID_MUTED);cv_text(80,65,&FONT_XS,"POOL",GRID_MUTED);
  stats_num(110,65,(pool+1023)/1024,C_WHITE);cv_text(133,65,&FONT_XS,"/336 KiB",GRID_MUTED);
- unsigned blocks=0,lines=0;
- for(int i=0;i<16;i++){blocks+=syn.g.n[i].kind!=0;lines+=syn.g.n[i].kind>=CHORUS_FX;}
+ unsigned blocks=0,lines=0,lags=0;
+ for(int i=0;i<16;i++){blocks+=syn.g.n[i].kind!=0;lines+=buffered_fx(syn.g.n[i].kind);lags+=syn.g.n[i].kind==LAG;}
  cv_text(6,81,&FONT_XS,"Patch",GRID_MUTED);stats_num(35,81,blocks,C_WHITE);
  cv_text(51,81,&FONT_XS,"/16",GRID_MUTED);cv_text(78,81,&FONT_XS,"Time FX",GRID_MUTED);
  stats_num(120,81,lines,C_WHITE);cv_text(129,81,&FONT_XS,"/2",GRID_MUTED);
  cv_text(155,81,&FONT_XS,"Master",GRID_MUTED);stats_num(195,81,line_count(&chain),GRID_MINT);
  cv_text(206,81,&FONT_XS,"/2",GRID_MUTED);
+ if(lags){
+  cv_rect(0,80,240,20,GRID_BG);
+  cv_text(5,81,&FONT_XS,"Blk",GRID_MUTED);stats_num(25,81,blocks,C_WHITE);cv_text(38,81,&FONT_XS,"/16",GRID_MUTED);
+  cv_text(62,81,&FONT_XS,"Lag",GRID_MUTED);stats_num(84,81,lags,GRID_MINT);cv_text(93,81,&FONT_XS,"/4",GRID_MUTED);
+  cv_text(116,81,&FONT_XS,"FX",GRID_MUTED);stats_num(134,81,lines,C_WHITE);cv_text(143,81,&FONT_XS,"/2",GRID_MUTED);
+  cv_text(166,81,&FONT_XS,"Main",GRID_MUTED);stats_num(196,81,line_count(&chain),GRID_MINT);cv_text(205,81,&FONT_XS,"/2",GRID_MUTED);
+ }
  cv_blit(0,140);
 }

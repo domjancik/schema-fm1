@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  p.get_by_role('button',name='Next stack').click();p.wait_for_function('snap[1]===2',timeout=4000)
  p.locator('#patch-manager summary').click()
  p.locator('[data-pm="sim"]').click()
- p.wait_for_function("pmClip?.length===362")
+ p.wait_for_function("pmClip?.length===362 && !pmBusy")
  a=p.evaluate("pmClip")
  assert a[0]==12 and a[1]==2 and a[5*22]==13
  (out/"Layer-Above.json").write_text(json.dumps(dict(format="schema-sound-1.patch",version=1,data=a)))

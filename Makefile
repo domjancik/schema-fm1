@@ -5,6 +5,8 @@ CFLAGS := -std=c11 -Wall -Wextra -Werror -ffp-contract=off
 .PHONY: test sanitize host target verify
 test:
 	mkdir -p work
+	$(CC) -DPLAT_HOST -std=c11 -ffp-contract=off -O2 delay_test.c app/dsp.c -o work/delay-test
+	./work/delay-test
 	$(CC) $(CFLAGS) -O2 tests.c -o work/core-test
 	./work/core-test
 	$(CC) -std=c11 -O2 grid_test.c -o work/grid-test
@@ -36,7 +38,10 @@ target:
 verify: test sanitize host target
 .NOTPARALLEL:
 
-.PHONY: preset-videos
+.PHONY: release preset-videos
+release:
+	$(PY) sim/build.py --release
+
 preset-videos:
 	$(PY) presets/build_set.py
 	$(PY) sim/build.py

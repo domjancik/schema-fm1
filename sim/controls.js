@@ -1,11 +1,12 @@
 const $=id=>document.getElementById(id),svg=$('panel'),P=fm1Panel(svg);
-const names=['','FM6','Osc','LFO','MIDI','Macro','Gain','ADSR','Filter','Add','Multiply','','Layers','Above',"Saturate","Comp","Tremolo","Phaser","Chorus","Flanger","Delay","Reverb"];
+const names=['','FM6','Osc','LFO','MIDI','Macro','Gain','ADSR','Filter','Add','Multiply','','Layers','Above',"Saturate","Comp","Tremolo","Phaser","Chorus","Flanger","Delay","Reverb","Lag","Wait","Glide"];
 const actions=['Insert','Input','Exchange','Mark','Move','Delete','Store','Recall','Left','Right','Map','Undo'];
 const letters='awsedftgyhujkolp;zxcvbnm,./';
-const fields=['','Index Ratio Feedback Decay','Tune Wave Width Level','Rate Depth Offset Wave','Source CC Depth Offset','Lane Depth Offset','Level','Attack Decay Sustain Release','Cutoff Resonance Mode','A B C D','','','L1 L2 L3 L4','Offset','Drive Output Mix','Thresh Ratio Mix','Rate Depth Mix','Rate Depth Mix','Rate Depth Mix','Rate Depth Mix','Time Feedback Mix','Decay Damping Mix'];
+const fields=['','Index Ratio Feedback Decay','Tune Wave Width Level','Rate Depth Offset Wave','Source CC Depth Offset','Lane Depth Offset','Level','Attack Decay Sustain Release','Cutoff Resonance Mode','A B C D','','','L1 L2 L3 L4','Offset','Drive Output Mix','Thresh Ratio Mix','Rate Depth Mix','Rate Depth Mix','Rate Depth Mix','Rate Depth Mix','Time Feedback Mix','Decay Damping Mix','Time Sync Feed Mix','Time Sync Repeat Decay','Time Sync Amount'];
 const ctx=$('lcd').getContext('2d'),pixels=ctx.createImageData(240,240);
 const panelOnly=false;
 const gridDemo=false;
+const timingBank=null;
 const orbit=@@ORBIT@@;
 const presetLibrary=null;
 const storeKey=presetLibrary?'schema-fm1-library-14-21':'schema-fm1-v1';
@@ -31,7 +32,9 @@ function preview(){
    }
  }
  e.web_master(master);e.web_boot();for(let i=0;i<30;i++)e.web_render(1024);
- if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
+ if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
+ panelLights(e.web_lit_buttons(),e.web_lit_keys(),e.web_dim_keys(),e.schema_mid_keys());
+ if(gridDemo===9)showTaps([0,1,2].map(i=>e.schema_ripple(i,-1)));
  const readyFrame=new Uint16Array(e.memory.buffer,e.web_fb(),57600).slice();
  draw(new Uint16Array(e.memory.buffer,e.schema_splash_pixels(),57600));
  setTimeout(()=>{if(!live)draw(readyFrame);document.body.dataset.boot='ready'},700);
@@ -39,17 +42,22 @@ function preview(){
  update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),385).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
 }
 const meter=Array.from({length:14},(_,i)=>{const bar=document.createElement('i');bar.style.height=5+i*1.2+'px';$('meter').append(bar);return bar});
+function panelLights(b,k,dim,mid){
+ P.lights(b,k,0,dim&~mid);
+ P.keys.forEach(({g},i)=>g.classList.toggle('mid',!!(mid&(1<<i))));
+}
 function frame({data:m}){
  if(m.patch){patchReply(m.patch,false);return}
  if(m.ready){live=true;for(const item of queue)node.port.postMessage(item);queue=[];status(gridDemo?'Example patch · Changes stay in this session.':'Audio on · Escape stops all notes. SAVE keeps your patch in this browser.');return}
  if(m.fb)draw(m.fb);
- P.lights(m.b,m.k);
+ if(m.taps)showTaps(m.taps);
+ panelLights(m.b,m.k,m.dim,m.mid);
  document.body.dataset.peak=muted?0:m.peak;
  const level=muted?0:Math.min(14,Math.ceil(Math.sqrt(m.peak)*34));
- meter.forEach((bar,i)=>bar.style.background=i<level?(i<11?'#289576':'#f65e27'):'#cecec7');
+ meter.forEach((bar,i)=>bar.style.background=i<level?(i<11?'#88dac8':'#f6ca79'):'#37433f');
  if(m.store&&gridDemo)status('Demo changes stay in this session.');
  if(m.store&&!gridDemo&&!panelOnly)try{storage=m.store;localStorage.setItem(storeKey,JSON.stringify(storage));status('Saved in this browser · Preset '+(1+m.snap[8]))}catch{status('Storage unavailable. Keep this tab open to retain changes.',true)}
- update(m.snap,m.option,m.mapChoice,m.liveNumber)
+ update(m.snap,m.option,m.mapChoice,m.liveNumber,m.picker)
 }
 async function start(){
  if(started){if(ac?.state==='suspended')ac.resume();return}
@@ -112,22 +120,43 @@ $('native').onclick=e=>{
 const labels=[];
 P.keys.forEach(({g},i)=>{
  g.dataset.note=i;press(g,'keys',i,'Key '+i);
- const b=g.querySelector('rect').getBBox();
- const t=P.text(g,b.x+b.width/2,b.y+b.height-15,letters[i].toUpperCase(),16,'#53555b');
+ // The landing page builds its panel in a hidden container.
+ const face=g.querySelector('.keyface');
+ const b={x:face.x.baseVal.value,y:face.y.baseVal.value,width:face.width.baseVal.value,height:face.height.baseVal.value};
+ const cx=b.x+b.width/2, length=b.height*.31;
+ P.el('rect',{x:cx-3.2,y:b.y+13,width:6.4,height:length,rx:3.2,class:'key-slot','pointer-events':'none'},g);
+ P.el('rect',{x:cx-2,y:b.y+14,width:4,height:length-2,rx:2,class:'key-led','pointer-events':'none'},g);
+ const t=P.text(g,b.x+b.width/2,b.y+b.height-15,letters[i].toUpperCase(),16,'#122e29');
  t.setAttribute('class','legend');labels.push(t)
 });
 P.buttons.forEach(({g,bit,label})=>{
  g.dataset.button=label.split(' ')[0];press(g,'buttons',bit,label)
 });
 const defs=P.el('defs',{});
-for(const [id,colors] of Object.entries({shell:['#55585d','#393c41','#303237'],dial:['#4a4d51','#23262a','#15171a'],cap:['#f4f3ed','#dfdfda','#c4c5c3'],short:['#d0d2d4','#babdc3','#a3a6ae']})){
- const grad=P.el('linearGradient',{id,x2:0,y2:'100%'},defs);
+// The silicone surrounds and keycaps use the same mint under different lighting.
+const surfaces={
+ shell:['#383939','#18191a','#0d0e0f'],dial:['#343536','#18191a','#080909'],
+ tray:['#9de0d2','#7dc8b9','#6fb7a9'],cap:['#b4ecdf','#98dfcf','#81c9bb'],
+ button:['#c1eee5','#a6e1d5','#90cfc1']
+};
+for(const [id,colors] of Object.entries(surfaces)){
+ const grad=P.el('linearGradient',{id,x2:id==='shell'?'88%':0,y2:'100%'},defs);
  colors.forEach((c,i)=>P.el('stop',{offset:i/2,'stop-color':c},grad))
 }
-svg.querySelector('rect').setAttribute('fill','url(#shell)');
-svg.querySelectorAll('.keyface').forEach(el=>el.setAttribute('fill',el.classList.contains('white')?'url(#cap)':'url(#short)'));
-P.text(svg,418,312,'FM-1',20,'#e4e4e2');
-P.text(svg,774,141,'M-VAVE',15,'#c2c3c4');
+for(const rect of svg.querySelectorAll(':scope > rect')){
+ const w=rect.width.baseVal.value;
+ if(w===236)continue; // LCD bezel
+ rect.setAttribute('fill',w===992?'url(#shell)':'url(#tray)');
+ rect.setAttribute('stroke',w===992?'#414342':'#97d6c7');
+ rect.setAttribute('stroke-width',1.5);
+}
+for(const el of svg.querySelectorAll('.keyface,.btnface')){
+ el.setAttribute('fill',el.classList.contains('btnface')?'url(#button)':'url(#cap)');
+ el.setAttribute('stroke','#bbebdf');
+ el.setAttribute('stroke-width',1);
+}
+P.text(svg,418,312,'FM-1',20,'#d0d7d5');
+P.text(svg,774,141,'M-VAVE',15,'#a5b0ac');
 function spin(k){k.ind.setAttribute('transform','rotate('+k.angle+' '+k.x+' '+k.y+')')}
 function turn(k,n){
  if(k.role==='master'){
@@ -141,10 +170,12 @@ function turn(k,n){
 for(const k of Object.values(P.knobs)){
  const g=k.g;g.dataset.knob=k.label;target(g,'slider',k.label);
  g.querySelector('.knobface').setAttribute('fill','url(#dial)');
+ g.querySelector('.knobface').setAttribute('stroke','#111313');
+ g.querySelector('circle').setAttribute('fill','#0d0e0f');
  if(k.role==='master')k.angle=master*300/4096-150;spin(k);
  for(let i=0;i<31;i++){
  const a=i/30*Math.PI*5/3+Math.PI*2/3,r=k.r+6;
- P.el('line',{x1:k.x+Math.cos(a)*r,y1:k.y+Math.sin(a)*r,x2:k.x+Math.cos(a)*(r+(i%5?2:4)),y2:k.y+Math.sin(a)*(r+(i%5?2:4)),stroke:'#a3a5a8','stroke-width':1,'pointer-events':'none'},g)
+ P.el('line',{x1:k.x+Math.cos(a)*r,y1:k.y+Math.sin(a)*r,x2:k.x+Math.cos(a)*(r+(i%5?2:4)),y2:k.y+Math.sin(a)*(r+(i%5?2:4)),stroke:'#868f8b','stroke-width':1,'pointer-events':'none'},g)
  }
  let origin;
  g.onpointerdown=e=>{e.preventDefault();g.setPointerCapture(e.pointerId);origin=e.clientX-e.clientY;start()};
@@ -166,7 +197,8 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>release(e.code));
 let previousSelection=-1;
 const icons=['M2 12 C5 -2 9 -2 12 12 S19 26 22 12','M2 20 L8 3 L14 10 L19 10 L22 20','M4 4 L12 12 L20 4 M12 12 V22'];
-function update(s,option,mapChoice=-1,liveNumber=-1){
+function macroGuide(patch){return patch.macros.map((name,i)=>"M"+(i+1)+" "+name).join(" · ")}
+function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  const liveText=option || (liveNumber<0?'Idle':String(liveNumber));
  const valueSpan=document.querySelector('[data-live-value]');
  if(valueSpan && valueSpan.textContent!==liveText)valueSpan.textContent=liveText;
@@ -176,7 +208,8 @@ function update(s,option,mapChoice=-1,liveNumber=-1){
   for(const b of buttons)b.textContent=(b.dataset.mapStep==='1'?'Next ':'Previous ')+(mapChoice>=0?'source':'parameter');
  }
  snap=s;document.body.dataset.gates=s[7];document.body.dataset.edit=s[0];
- const stamp=mapChoice+'|'+s.slice(0,7).join(',')+'|'+s.slice(8).join(',');if(stamp===lastGraph)return;lastGraph=stamp;
+ document.body.dataset.picker=picker;
+ const stamp=picker+'|'+mapChoice+'|'+s.slice(0,7).join(',')+'|'+s.slice(8).join(',');if(stamp===lastGraph)return;lastGraph=stamp;
  const edit=s[0],sel=s[1],choice=s[2],field=s[3];
  $('mode').textContent=edit?'Routing mode':'Play mode';
  $('routing').textContent=edit?'Back to play':'Edit routing';
@@ -224,11 +257,26 @@ function update(s,option,mapChoice=-1,liveNumber=-1){
  $('progress').textContent='0'+step+' / 04';
  const guide=[
  [],['Open the routing editor','Press EDIT to open the stack. The first 12 keys become editing commands.'],
- ['Insert a mixer','Select FM6 with SELECT. Set ALGORITHM to Add and press Insert on the leftmost key.'],
- ['Add a second source','Select Add. Turn ALGORITHM to Osc, then press Input on the upper row. The new source feeds the mixer.'],
+ ['Insert a mixer','Select FM6 with SELECT. Press Insert, turn ALGORITHM right to Combine and press Insert again for Add.'],
+ ['Add a second source','Select Add. Press Input on the upper row, then press it again to accept Osc. The new source feeds the mixer.'],
  ['Listen to both branches','Play the keys on the right. Select Add and use KNOB1 to choose A or B, then KNOB2 to change its level. HOME restores all 27 notes.']
  ][step];
+ if(timingBank){
+  const entry=timingBank.find(item=>item.slot===s[8]+1);
+  $('timing-patch').value=entry?String(entry.slot):'';
+  $('tap-list').hidden=s[8]!==21;
+  if(entry){
+   guide[0]=entry.name;guide[1]=entry.gesture+' '+macroGuide(entry);
+   $('progress').textContent='SLOT '+entry.slot;
+  }
+ }
+ if(gridDemo===9&&s[8]===21){
+  guide[0]='Ripple Triad';
+  guide[1]='Play K. Drag the root past the octave to reverse their order. HOME gives you M1 shared decay, M2 root delay, M3 fifth delay and M4 octave delay. The sliders change those same macros.';
+  $('progress').textContent='22 / SHARED ENVELOPE';
+ }
  if(gridDemo===7 && s[11]===1){guide[1]+=' The example starts with Long Delay near 500 ms. In play mode, press SEQ and turn KNOB1 to set global tempo.';}
+ if(gridDemo===10){guide[0]='Glide on one branch';guide[1]='Alternate K and P. The sine jumps to each note while the saw slides into tune. KNOB2 sets glide time. Turn KNOB1 to select Sync or Amount.';$('progress').textContent='GLIDE';}
  if(gridDemo===8){guide[0]='Orbit PWM · Osc Width';guide[1]='Hold K or a right-hand key. Watch Width on the oscillator card and the LIVE readout below. The amber tick marks the saved Width. The selected voice’s LFO moves the mint fill between 16 and 78.';$('progress').textContent='PRESET 11';}
  if(gridDemo===5){guide[0]='Two drivers on one pulse oscillator';guide[1]='Hold K to play. Choose Width or Level with KNOB1. Press Map to open the attached stack. Hold Map to choose a macro or driver stack for the selected property, even inside a driver. In L2, turn SELECT left from Driver stack to Layer Above. Map connects it and opens L1. SEL + PLAY goes up one driver level. Change LFO Rate with KNOB2. On the owning property, SEL + KNOB3 and KNOB4 set the range.';$('progress').textContent='PROPERTY DRIVERS';}
  if(!edit && s[11]===1){guide[0]='Edit the master chain';guide[1]='Select an effect on the grid or turn SELECT. Its dry and processed branches meet at Mix. ENV inserts after it, LFO deletes it, and KNOB4 moves it. KNOB1 sets mix, KNOB2 changes effect, and KNOB3 shapes it. Press PLAY to run a recorded sequence and turn PRESET to change the instrument. GLO shows resource ceilings.';$('progress').textContent='MASTER FX';}
@@ -239,12 +287,18 @@ function update(s,option,mapChoice=-1,liveNumber=-1){
  if(presetLibrary){
   const patch=presetLibrary.entries.find(entry=>entry.slot===s[8]+1);
   $('library-slot').value=patch?String(patch.slot):'';
-  if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' Macro 1: '+patch.macro+'.';$('progress').textContent='SLOT '+patch.slot;}
+  if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' '+macroGuide(patch);$('progress').textContent='SLOT '+patch.slot;}
+ }
+ if(picker>=0){
+  $('progress').textContent='PREVIEW';
+  guide[0]=actions[picker]+' · '+names[choice];
+  guide[1]='Turn SELECT for blocks, ALGORITHM for categories or KNOB1 for groups. Play the right keys to listen. Press '+actions[picker]+' again to apply or EDIT to cancel.';
  }
  $('step').textContent=guide[0];$('instruction').textContent=guide[1];
  
  previousSelection=s[1];
- if(edit)status(s[6]?'Edit refused. Check input capacity or choose a compatible block.':'Selected '+names[selected.kind]+' #'+sel+'   ·   ALGORITHM → '+names[choice]+'   ·   Input slot '+s[4],!!s[6]);
+ if(picker>=0)status(actions[picker]+' to apply   ·   EDIT to cancel');
+ else if(edit)status(s[6]?'Edit refused. Check input capacity or choose a compatible block.':'Selected '+names[selected.kind]+' #'+sel+'   ·   ALGORITHM → '+names[choice]+ (s[4]>=5?'   ·   Insert under '+names[nodes[selected.inputs[s[4]-5]].kind]+' (input '+(s[4]-4)+')':selected.inputs.length?'   ·   K3 chooses a branch or gap':''),!!s[6]);
  else if(live)status('Preset '+(s[8]+1)+'   ·   Algorithm '+(s[9]+1)+'   ·   Octave '+(s[12]-4)+'   ·   '+(s[13]?'Mono':'Poly')+(s[15]?'   ·   ARP':'')+(s[16]?'   ·   Playing':'')+(s[17]?'   ·   Recording':''))
 }
 if(gridDemo){document.querySelector('footer span').textContent='Example patch   /   Session only   /   No device connection';}
@@ -257,10 +311,12 @@ if(gridDemo===7){
 }
 if(gridDemo===6){
  const bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
- for(let kind=14;kind<names.length;kind++){
+ for(let kind=14;kind<=21;kind++){
   const button=document.createElement('button');button.textContent=names[kind];
   button.onclick=()=>{if(!snap[0]||snap[1]!==0)return;
-   send('turn',1,kind-snap[2]-(snap[2]<11?1:0));hold('exchange-effect','keys',1<<2);release('exchange-effect');};
+   if(kind===snap[2]&&kind===snap[18])return;
+   if(kind===snap[2])send('turn',1,-1);
+   send('turn',1,kind===snap[2]?1:kind-snap[2]-(snap[2]<11?1:0));hold('exchange-effect','keys',1<<2);release('exchange-effect');};
   bar.append(button);
  }$('instruction').after(bar);
 }
@@ -298,7 +354,7 @@ if(gridDemo===3){
  const bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
  for(const [label,op] of [['Move left',8],['Move right',9],['Delete',5],['Add input',1],['Undo',11]]){
   const btn=document.createElement('button');btn.textContent=label;
-  btn.onclick=()=>{if(!snap[0])return;hold('demo-action','keys',1<<op);release('demo-action')};bar.append(btn);
+  btn.onclick=()=>{if(!snap[0])return;hold('demo-action','keys',1<<op);release('demo-action');if(op===1){hold('demo-confirm','keys',2);release('demo-confirm')}};bar.append(btn);
  }
  $('instruction').after(bar);
 }
@@ -307,5 +363,31 @@ if(presetLibrary){
  for(const entry of presetLibrary.entries)select.add(new Option(entry.slot+' · '+entry.name,entry.slot));
  select.onchange=()=>{send('turn',2,Number(select.value)-1-snap[8]);select.blur();};
  $('step').before(select);document.querySelector('.help .eyebrow').textContent='Performance presets';
+}
+const taps=[];
+if(gridDemo===9){
+ const choose=document.createElement('select');choose.id='timing-patch';choose.setAttribute('aria-label','Timing preset');
+ for(const entry of timingBank)choose.add(new Option(entry.slot+' · '+entry.name,entry.slot));
+ choose.onchange=()=>{send('turn',2,Number(choose.value)-1-snap[8]);choose.blur()};
+ $('step').before(choose);document.querySelector('.help .eyebrow').textContent='Timing presets';
+ const box=document.createElement('div');box.className='tap-list';box.id='tap-list';
+ for(const [index,name] of ['Root','Fifth','Octave'].entries()){
+  const row=document.createElement('label');
+  row.innerHTML='<span>M'+(index+2)+' '+name+'</span><input aria-label="'+name+' delay" type="range" min="0" max="100"><output></output><i></i>';
+  const slider=row.querySelector('input');
+  slider.oninput=()=>send('ripple',index,+slider.value);
+  box.append(row);taps.push({slider,out:row.querySelector('output'),bar:row.querySelector('i')});
+ }
+ $('instruction').before(box);
+}
+function showTaps(values){
+ values.forEach((v,i)=>{
+  const {slider,out,bar}=taps[i];
+  slider.disabled=v<0||!!(v&(1<<28));
+  if(!slider.matches(':active'))slider.value=v<0?0:v&255;
+  const text=v<0?'—':((v>>8)&4095)+' ms';
+  if(out.textContent!==text)out.textContent=text;
+  bar.style.transform='scaleX('+(v<0?0:Math.min(1,((v>>20)&127)/[44,36,30][i]))+')';
+ });
 }
 if(!panelOnly)preview();

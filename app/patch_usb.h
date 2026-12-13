@@ -27,7 +27,7 @@ static unsigned patch_request(const uint8_t*q,unsigned n,uint8_t*r){
    else if(write_pending)err=3;
    else if(op==P_LIVE_WRITE){
     uint32_t l=plat_lock();stop_step();panic_all(&syn);
-    map_open=0;map_gesture.pending=0;syn.g=p.g;memcpy(syn.mac,p.mac,8);syn.algorithm=p.algo;syn.sel=p.g.root;
+    pick_finish(0);map_open=0;map_gesture.pending=0;syn.g=p.g;memcpy(syn.mac,p.mac,8);syn.algorithm=p.algo;syn.sel=p.g.root;
     syn.slot=syn.field=syn.failed=0;syn.mark=-1;memset(&syn.undo,0,sizeof syn.undo);
     dirty_screen=1;plat_unlock(l);
    }else{

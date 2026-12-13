@@ -20,7 +20,8 @@ class Firmware extends AudioWorkletProcessor {
     if(options.processorOptions.orbit){
       new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(options.processorOptions.orbit);
       e.schema_orbit_demo();
-    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
+    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
+    this.ripple=options.processorOptions.demo===9;
     this.pending=[]; this.wait=0;this.frames=0;this.peak=0;
     this.writes=e.web_store_writes();
     this.port.onmessage=({data})=>{
@@ -44,6 +45,7 @@ class Firmware extends AudioWorkletProcessor {
       if(kind==='keys'){e.web_keys(a);this.wait=5;}
       if(kind==='turn'){e.web_enc(a,b);this.wait=3;}
       if(kind==='pick')e.schema_pick_card(a,b);
+      if(kind==='ripple'&&this.ripple)e.schema_ripple(a,b);
       if(kind==='volume')e.web_master(a);
     }
     e.web_render(n);
@@ -54,7 +56,7 @@ class Firmware extends AudioWorkletProcessor {
     this.frames+=n;
     if(this.frames>=1470){
       this.frames=0;
-      const msg={peak:this.peak,b:e.web_lit_buttons(),k:e.web_lit_keys(),
+      const msg={peak:this.peak,b:e.web_lit_buttons(),k:e.web_lit_keys(),dim:e.web_dim_keys(),mid:e.schema_mid_keys(),
         snap:new Uint8Array(buf,e.schema_snapshot(),385).slice()};
       this.peak=0;
       if(this.blits!==e.web_blits()){
@@ -68,7 +70,8 @@ class Firmware extends AudioWorkletProcessor {
         }
       }
       e.web_out_clear();e.web_said_clear();
-      msg.mapChoice=e.schema_map_choice();
+      msg.mapChoice=e.schema_map_choice();msg.picker=e.schema_picker();
+      if(this.ripple)msg.taps=[0,1,2].map(i=>e.schema_ripple(i,-1));
       msg.liveNumber=e.schema_live_number();
       const addr=e.schema_live_label();
       if(addr){const bytes=new Uint8Array(buf);msg.option=String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr)));}

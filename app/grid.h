@@ -47,10 +47,27 @@ static void grid_turn(int delta,int root){
  }
  grid_select(order[(here+len-delta%len)%len]);
 }
+static void grid_input_turn(int delta){
+ const Node*n=&syn.g.n[syn.sel];int count=n->count,edge=input_edge(&syn);
+ int gap=bound(syn.slot,0,count);
+ if(syn.mark>=0 || free_id(&syn.g)<0 || !count){
+  syn.slot=bound(gap+delta,0,count);return;
+ }
+ /* Full parents still accept a wrapper. Skip their unavailable inner gaps.
+    Going past either end restores ordinary Insert on the selected parent. */
+ if(count==cap(n->kind)){
+  int at=edge>=0?edge:delta<0?count:-1;
+  at=bound(at+delta,-1,count);
+  syn.slot=at<0?0:at==count?count:EDGE_BASE+at;
+ }else{
+  int at=bound((edge>=0?2*edge+1:2*gap)+delta,0,2*count);
+  syn.slot=at/2+(at%2?EDGE_BASE:0);
+ }
+}
 static void grid_navigate(uint32_t hits){
  int at=0,sel=syn.sel,parent=parent_id(&syn.g,sel,&at);
  Node*n=&syn.g.n[sel];
- if((hits&(1u<<B_REC))&&n->count)grid_select(n->in[bound(syn.slot,0,n->count-1)]);
+ if((hits&(1u<<B_REC))&&n->count)grid_select(n->in[input_edge(&syn)>=0?input_edge(&syn):bound(syn.slot,0,n->count-1)]);
  else if((hits&(1u<<B_PLAY))&&parent>=0){grid_select(parent);syn.slot=at;}
  else if(parent>=0){
    Node*p=&syn.g.n[parent];

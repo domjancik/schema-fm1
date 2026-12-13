@@ -1,6 +1,8 @@
 /* Simulator-only inspection. All input goes through the fm1-base host. */
 #include "emu_web.c"
 #define EXPORT __attribute__((used, visibility("default")))
+EXPORT uint32_t schema_mid_keys(void){return mid_keys;}
+EXPORT int schema_picker(void){return picker.active?picker.op:-1;}
 EXPORT int schema_map_choice(void){return map_open?map_choice:-1;}
 EXPORT const char *schema_option_label(void){return choice_label(&syn.g,syn.sel,syn.field);}
 EXPORT const uint16_t *schema_splash_pixels(void){return splash_fb;}
@@ -25,6 +27,21 @@ EXPORT void schema_stop(void) {
 
 /* Isolated browser demonstration. No flash or saved object is read or written. */
 EXPORT void schema_grid_demo(int wide){
+ if(wide==7){
+  mode(&syn,1);memset(&syn.g,0,sizeof syn.g);
+  Graph*g=&syn.g;g->n[0]=make_node(ENV);
+  int sum=attach(g,0,ADD,0),dry=attach(g,sum,OSC,0);
+  int glide=attach(g,sum,GLIDE,1),saw=attach(g,glide,OSC,0);
+  g->n[dry].p[3].v=42;g->n[saw].p[1].v=33;g->n[saw].p[3].v=56;
+  g->n[glide].p[0].v=60;
+  syn.sel=glide;syn.choice=GLIDE;syn.field=0;syn.slot=0;dirty_screen=1;return;
+ }
+ if(wide==6){
+  memcpy(slot_at(21),factory_patches[22-FIRST_FACTORY_SLOT],sizeof(Patch));
+  recall_patch(21);mode(&syn,1);
+  int mix=syn.g.n[syn.g.root].in[1];grid_select(syn.g.n[mix].in[1]);syn.field=3;
+  dirty_screen=1;return;
+ }
  if(wide==5){
   chain=(MasterChain){3,{{3,22,38},{6,55,67},{5,48,62}}};
   reset_master();master_sel=1;syn.page=1;dirty_screen=1;
@@ -66,8 +83,21 @@ EXPORT void schema_pick_card(int x,int y){
   int stage=master_pick(x,y);if(stage>=0){master_sel=stage;dirty_screen=1;}
   return;
  }
- if(map_open||!syn.edit || y<28 || y>=172)return;
+ if(picker.active||map_open||!syn.edit || y<28 || y>=172)return;
  Grid g=grid_measure_from(&syn.g,visible_root());uint32_t now=motion.last;
+ /* A tap on a visible join targets the base of that branch. */
+ const Node*parent=&syn.g.n[syn.sel];
+ CardMotion*base=card+syn.sel;
+ int seam=35-motion.ypx+card_px(&base->y,now);
+ if(y>=seam-6 && y<=seam+3 && syn.mark<0 && free_id(&syn.g)>=0){
+  for(int i=0;i<parent->count;i++){
+   int child=parent->in[i];
+   int cx=5-motion.xpx+card_px(&base->x,now)+(2*(g.col[child]-g.col[syn.sel])+g.span[child])*(card_px(&base->w,now)+2)/(2*g.span[syn.sel]);
+   if(x>=cx-9 && x<=cx+9){
+    syn.slot=EDGE_BASE+i;picker.quick=0;edit_hint("Insert or Input under branch");return;
+   }
+  }
+ }
  for(int j=g.count-1;j>=0;j--){
  int id=g.order[j];CardMotion*c=card+id;
  int ox=6-motion.xpx+card_px(&c->x,now),oy=35-motion.ypx+card_px(&c->y,now);
@@ -99,6 +129,31 @@ EXPORT int schema_orbit_demo(void){
   syn.sel=id;syn.field=2;dirty_screen=1;return 1;
  }
  return 0;
+}
+/* The demo exposes the real three level drivers. Reject a changed topology
+   rather than targeting a different parameter after a structural edit. */
+EXPORT int schema_ripple(int index,int time){
+ if(index<0||index>2||mem.current!=21)return -1;
+ Node*layers=&syn.g.n[syn.g.root];
+ if(layers->kind!=LAYERS||layers->count!=2)return -1;
+ Node*mix=&syn.g.n[layers->in[1]];
+ if(mix->kind!=ADD || mix->count!=3)return -1;
+ int osc=mix->in[index],driver=driver_id(syn.g.n[osc].p[3]);
+ if(syn.g.n[osc].kind!=OSC || driver<0 || syn.g.n[driver].kind!=LAG)return -1;
+ Node*tap=syn.g.n+driver;
+ Param p=tap->p[0];
+ int mapped=p.lane==index+2 && !p.lo && p.hi==100;
+ int enabled=!picker.active && !map_open && (mapped||(!p.lane&&syn.edit)) && !tap->p[1].lane && tap->p[1].v<13;
+ if(time>=0 && enabled){
+  if(syn.edit){grid_select(driver);syn.field=0;}
+  if(mapped)syn.mac[index+1]=bound(time,0,100);
+  else panel_turn(EN_K2,time-p.v);
+  dirty_screen=1;
+ }
+ float level=resolved_at(&syn,osc,3);
+ int ms=(timing_frames(syn.tempo,param_value(&syn,tap->p[0])*.01f,param_value(&syn,tap->p[1])*.01f)*10+220)/441;
+ return (mapped?syn.mac[index+1]:p.v) | (ms<<8) | (bound((int)(level+.5f),0,100)<<20)
+        | (!enabled?1<<28:0);
 }
 EXPORT int schema_live_number(void){
  float value=resolved_parameter(&syn);return value<0?-1:(int)(value+.5f);

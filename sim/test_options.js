@@ -21,7 +21,7 @@ for(const [kind,field,value,want,child] of [
  [8,2,0,'Low-pass'],[8,2,50,'Band-pass'],[8,2,100,'High-pass'],
  [4,0,0,'Velocity'],[4,0,50,'Pressure'],[4,0,100,'MIDI CC'],
  [5,0,100,'Macro 8'],[13,0,1,'2 above'],[3,3,67,'Square'],
- [2,2,50,'']
+ [22,1,25,'1/32'],[22,1,75,'1/8'],[23,1,100,'1/8 dot'],[23,2,75,'3'],[2,2,50,'']
 ]){
  loadOption(kind,field,value,child);assert.equal(label(),want);
 }

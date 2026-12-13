@@ -21,7 +21,7 @@ static void prepare(Synth*s){
  uint8_t stack[16];int sp=0;plan.layer[s->g.root]=0;stack[sp++]=s->g.root;
  while(sp){
   int id=stack[--sp];Node*n=&s->g.n[id];plan.order[plan.count++]=id;
-  if(!driven(n))for(int i=0;i<n->count;i++){plan.layer[n->in[i]]=n->kind==LAYERS?i:plan.layer[id];stack[sp++]=n->in[i];}
+  if(n->kind!=WAIT && n->kind!=GLIDE && !driven(n))for(int i=0;i<n->count;i++){plan.layer[n->in[i]]=n->kind==LAYERS?i:plan.layer[id];stack[sp++]=n->in[i];}
   struct Coeff*k=plan.c+id;
   for(int j=0;j<4;j++)k->p[j]=param_value(s,n->p[j]);
   k->a=k->p[0]*.01f;k->b=k->p[1]*.01f;k->c=k->p[2]*.01f;k->d=k->p[3]*.01f;
@@ -37,6 +37,7 @@ static float wrapped_sine(float ph){
  return y*(.775f+.225f*(y<0?-y:y));
 }
 static void voice_block(Synth*s,Voice*v,int frames,float*out,int first){
+ if(!v->gate&&!v->release_age)v->release_age=v->age+1;
  for(int off=0;off<frames;off+=TILE){
   int m=frames-off;if(m>TILE)m=TILE;
   static const float zero[TILE]={0};
@@ -44,10 +45,14 @@ static void voice_block(Synth*s,Voice*v,int frames,float*out,int first){
    int id=plan.order[t];Node*n=&plan.graph.n[id];struct Coeff*k=plan.c+id;State*z=v->state+id;
    float*y=lanes[id];const float*x=n->count?lanes[n->in[0]]:zero;
    z->effective=k->p[0];
-   if(n->kind>=SATURATE && !driven(n)){
+   if(n->kind>=SATURATE && n->kind<=REVERB_FX && !driven(n)){
     int slot=n->kind>=CHORUS_FX?fx_slot(&plan.graph,id):0;
     for(int i=0;i<m;i++)y[i]=run_effect(v,id,n->kind,slot,x[i],k->a,k->b,k->c);
-   }else switch(driven(n)?-1:n->kind){
+   }else switch((driven(n)||n->kind==WAIT||n->kind==GLIDE)?-1:n->kind){
+   case LAG:{
+    unsigned age=v->age;s->layer_index=plan.layer[id];
+    for(int i=0;i<m;i++){v->age=age+i;y[i]=control_lag(s,v,id,x[i],k->a,k->b,k->c,k->d);}
+    v->age=age;s->layer_index=0;break;}
    case ABOVE:{
     int src=plan.layer[id]-1-bound((int)(k->p[0]+.5f),0,2);
     if(src<0)memset(y,0,m*sizeof(float));else memcpy(y,lanes[plan.graph.n[plan.graph.root].in[src]],m*sizeof(float));
@@ -112,7 +117,7 @@ static void voice_block(Synth*s,Voice*v,int frames,float*out,int first){
    if(s->fb.mode){float pk=s->fb.peaks[id];for(int i=0;i<m;i++){float a=y[i]<0?-y[i]:y[i];if(a>pk)pk=a;}s->fb.peaks[id]=pk;
     if(first&&s->fb.mode==2&&s->sel==id)memcpy(trace+off,y,m*sizeof(float));}
   }
-  float*x=lanes[s->g.root];for(int i=0;i<m;i++){v->last_sample=x[i]*v->velocity*v->fade;out[off+i]+=v->last_sample;if(!v->gate)v->fade=unit(v->fade-.00002268f);}
+  float*x=lanes[s->g.root];for(int i=0;i<m;i++){v->last_sample=x[i]*v->velocity*v->fade;out[off+i]+=v->last_sample;if(!v->gate && v->age+i+1>=v->release_age+v->linger)v->fade=unit(v->fade-.00002268f);}
   v->age+=m;if(!v->gate && (!v->fade||(s->g.n[s->g.root].kind==ENV&&!v->state[s->g.root].env))){v->fade=0;break;}
  }
 }

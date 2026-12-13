@@ -13,7 +13,7 @@ assert.equal(req(0)[0],0);
 const initial=req(1)[1];assert.equal(initial.length,362);
 // Blank Schéma storage must expose the release bank through the normal slot API.
 const factoryFiles=fs.readdirSync('outputs/FM1-Preset-Set').filter(name=>name.endsWith('.json'));
-assert.equal(factoryFiles.length,18);
+assert.equal(factoryFiles.length,23);
 for(const name of factoryFiles){
  const slot=Number(name.slice(0,3))-1;
  const expected=JSON.parse(fs.readFileSync('outputs/FM1-Preset-Set/'+name)).data;

@@ -6,9 +6,10 @@ with sync_playwright() as pw:
     page=browser.new_page()
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
-    page.goto(Path('outputs/Schema-FM1-Master.html').resolve().as_uri())
+    page.goto(os.getenv("MASTER_URL",Path("outputs/Schema-FM1-Master.html").resolve().as_uri()))
     page.wait_for_function("document.body.dataset.boot==='ready' && snap[372]===3")
     def capture(name):
+        if os.getenv("MASTER_URL"):return
         data=page.locator('#native').evaluate("c=>c.toDataURL().split(',')[1]")
         Path('outputs',name).write_bytes(base64.b64decode(data))
     capture('Master-FX-grid.png')
@@ -22,6 +23,8 @@ with sync_playwright() as pw:
     page.wait_for_function("snap[371]===0 && snap[16]===1")
     pick(132)
     page.wait_for_function("snap[371]===2 && snap[16]===1")
+    # This coordinate targets the resting position of the middle card.
+    page.wait_for_timeout(240)
     pick(78)
     page.wait_for_function("snap[371]===1 && snap[16]===1")
     page.get_by_role('button',name='Switch sound',exact=True).click()

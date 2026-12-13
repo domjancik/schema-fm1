@@ -1,7 +1,7 @@
 /* Two bounded delay lines per voice. Clearing the write count logically empties
    a line immediately, including when a slot is reassigned during a live edit. */
 static inline int fx_slot(const Graph *graph,int id){
- for(int i=0;i<id;i++)if(graph->n[i].kind>=CHORUS_FX)return 1;
+ for(int i=0;i<id;i++)if(buffered_fx(graph->n[i].kind))return 1;
  return 0;
 }
 static inline float fx_tap(const int16_t *ring,const FxCursor *cursor,int delay){

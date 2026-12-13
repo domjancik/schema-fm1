@@ -1,5 +1,11 @@
 # Building Schéma Sound-1
 
+## Publish a matching firmware and simulator
+
+When the firmware or simulator engine changes, increment `SCHEMA_VERSION` in `app/version.h`. With the toolchain below and Zig on PATH (or set `ZIG`), run `make release`. It builds and checks the FM-1 package, compiles the same sources for the browser and updates the installer, demos and download link. Commit the generated files including `outputs/release.json` and `work/schema.wasm` together.
+
+For browser layout changes alone, use `python sim/build.py --pack`. It checks the source and binary hashes before reusing a build. On the linked deployment machine, `python sim/deploy_site.py --check` validates the committed snapshot without publishing. The local main branch deployment hook runs those checks before uploading.
+
 ## Reproduce locally
 
 From the repository root under Linux x86-64 or Ubuntu in WSL, use `make test` with a C11 compiler alone or `make sanitize` with GCC sanitizers. To prepare a fresh checkout with git, make, gcc, Python 3.11+, uv, curl and tar, run
@@ -48,7 +54,7 @@ Run `make preset-videos` from the repository root with the simulator build toolc
 
 The landing-page FM-1 panel is generated as `outputs/Schema-FM1-Header.html` by `sim/build.py`. Its opening performance uses the panel inputs in `sim/hero.js` and the same firmware and LCD renderer as the simulator. Include the generated header file when deploying a UI update.
 
-## Verification · 11 December 2026
+## Historical build measurements · 11 December 2026
 
 `make verify` passed optimized C11 tests, ASan/UBSan, 10,000 graph edit attempts per run, 37 simulator expectations and the target build. Simulated time was 43.59 seconds. Screens were inspected. The package checker rejected five deliberately corrupted in-memory copies. Warnings concern upstream unused variables, signedness and missing public release metadata.
 
@@ -61,4 +67,10 @@ The landing-page FM-1 panel is generated as `outputs/Schema-FM1-Header.html` by 
 | Main stack, static estimate | 2,972 B | 24,320 B |
 | Interrupt stack, static estimate | 2,980 B | 7,936 B |
 
-FWSC size 616,895 bytes. SHA-256 `5a4ba94364e6904afb15a6c82d66b29291851f1afdbacbf7d51acbe895d20b89`. These checks establish a local build and simulator result only.
+These figures describe an earlier development build. See [release.json](outputs/release.json) for the current firmware and simulator checksums.
+
+## Vercel deployment
+
+After each tested change on main, commit the rebuilt offline pages and other changed assets. This workspace uses a local Git post-commit hook to run `python -X utf8 sim/deploy_site.py --production`. It deploys the committed website to [Schéma Sound-1](https://schema-sound-1.vercel.app/) and compares live assets to the staged copies. A failed hook leaves the commit intact. Check its output and retry the same command if necessary.
+
+Use `python -X utf8 sim/deploy_site.py --check` to verify the committed site offline. Deployment reads the project link from `work/vercel-release/schema-sound-1/.vercel/project.json`. The firmware, installer and simulator all come from the same committed snapshot. Publish the matching FWSC as a separate GitHub release.

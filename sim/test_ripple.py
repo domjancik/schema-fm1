@@ -1,0 +1,42 @@
+from pathlib import Path
+import os
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ["BROWSER_EXE"])
+ p=b.new_page(viewport={'width':1280,'height':900})
+ p.set_default_timeout(6000)
+ p.on('pageerror',lambda e:print(e))
+ p.goto(os.getenv('RIPPLE_URL',Path('outputs/Schema-FM1-Ripple.html').resolve().as_uri()))
+ p.wait_for_function("snap[8]===21 && snap[1]===7 && snap[3]===3")
+ p.keyboard.down('k')
+ p.wait_for_function("snap[7]===1 && +document.body.dataset.peak>0")
+ p.wait_for_timeout(500)
+ p.locator('[data-note="10"]').click()
+ p.wait_for_function("snap[1]===8 && snap[18+22*8]===22")
+ p.locator('[data-knob="KNOB2"]').press('ArrowUp')
+ p.wait_for_function("snap[18+22*8+6]===39")
+ p.get_by_role('slider',name='Octave delay').press('ArrowRight')
+ p.wait_for_function("snap[1]===11 && document.querySelectorAll('#tap-list output')[2].textContent==='302 ms'")
+ p.locator('[data-button="HOME"]').click()
+ p.wait_for_function('snap[0]===0')
+ for i,ms in [(2,0),(3,144),(4,302)]:
+  assert p.locator('#tap-list output').nth(i-2).inner_text()==f'{ms} ms'
+  slider=p.locator('#tap-list input').nth(i-2)
+  before=int(slider.input_value())
+  p.locator(f'[data-knob="KNOB{i}"]').press('ArrowUp')
+  p.wait_for_function(f"document.querySelectorAll('#tap-list input')[{i-2}].value==='{before+1}'")
+ p.keyboard.up('k')
+ p.wait_for_function("snap[7]===0")
+ picker=p.get_by_role('combobox',name='Timing preset')
+ for slot in [23,24,25,26,22]:
+  picker.select_option(str(slot))
+  p.wait_for_function(f"snap[8]==={slot-1}")
+  assert p.locator('#tap-list').is_visible()==(slot==22)
+  p.keyboard.down('k')
+  p.wait_for_function("snap[7]===1 && +document.body.dataset.peak>0")
+  p.keyboard.up('k')
+  p.wait_for_function("snap[7]===0")
+ p.set_viewport_size({'width':390,'height':840})
+ assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+ print("PASS Ripple, live audio, Map into middle Lag, delay adjustment and release")
+ b.close()

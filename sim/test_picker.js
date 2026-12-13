@@ -1,0 +1,32 @@
+const fs=require('node:fs'), a=require('node:assert/strict');
+const e=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('work/schema.wasm')),
+ {wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})}).exports;
+const tick=(n=2)=>{while(n--)e.web_render(735)};
+const snap=()=>new Uint8Array(e.memory.buffer,e.schema_snapshot(),371).slice();
+const graph=()=>snap().slice(18), kind=()=>graph()[22*snap()[1]];
+const press=k=>{e.web_keys(1<<k);tick();e.web_keys(0);tick()};
+const turn=(i,d)=>{e.web_enc(i,d);tick()};
+const cancel=()=>{e.web_buttons(16);tick();e.web_buttons(0);tick()};
+e._initialize?.();e.web_boot();tick(45);e.schema_grid_demo(0);tick(30);
+let before=snap();
+press(0);turn(3,4);a.equal(kind(),22);turn(0,2);a.equal(kind(),24,'Glide follows Wait in Timing');cancel();
+press(0);a.equal(kind(),6,'insert starts at Gain');
+turn(3,1);a.equal(kind(),8,'K1 jumps to Tone');
+turn(0,1);a.equal(kind(),14);
+turn(1,1);a.equal(kind(),9);turn(1,-1);a.equal(kind(),14);
+cancel();a.deepEqual(snap(),before);
+press(0);turn(1,1);press(0);a.equal(kind(),9);
+press(1);a.equal(kind(),2);turn(0,1);a.equal(kind(),1);press(1);
+press(11);a.equal(graph().filter((v,i)=>i%22===0&&i<352&&v===1).length,1);
+press(2);turn(0,1);cancel();press(11);a.equal(kind(),7);
+console.log('PASS block picker preview, group/category memory, cancel, apply and undo');
+a.equal(e.schema_picker(),-1);
+e.schema_grid_demo(4);press(0);turn(3,3);a.equal(kind(),20);press(0);
+before=snap();press(0);
+const options=new Set();
+for(let i=0;i<20;i++){options.add(kind());turn(0,1)}
+a.ok(options.has(17)&&options.has(9)&&options.has(12));
+for(const excluded of [2,11,18,19,20,21])a.ok(!options.has(excluded));
+cancel();a.deepEqual(snap(),before);
+turn(1,-11);a.equal(snap()[2],8);press(0);a.equal(kind(),8);a.equal(e.schema_picker(),-1);
+console.log('PASS input compatibility, full buffer pool, quick insert');

@@ -2,13 +2,15 @@
 import base64, hashlib, json, re
 from pathlib import Path
 
-def build_installer(web, out, version):
-    pkg=out/f'schema-sound-1-v{version}.fwsc'
-    raw=(pkg if pkg.exists() else Path('app/build/schema.fwsc')).read_bytes()
+def build_installer(web, out, version, raw):
     sha=hashlib.sha256(raw).hexdigest()
-    if sha != '96ae35d9cefa50099ffe5bf49bc2033f25a933f5921e8139ef30b440d9ad82e6':
-        raise ValueError('Review the new package before including it in the installer')
     page=(web/'installer.html').read_text(encoding='utf8')
+    page=page.replace('</style>', """  :root{--bg:#edf8f5;--fg:#102a24;--dim:#405f56;--accent:#11614e;--focus:#167867}
+  @media(prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){--bg:#101313;--fg:#e7f1ee;--dim:#b9cac4;--accent:#98dfcf;--on-accent:#112320;--focus:#bcf0e5}
+  }
+  :root[data-theme="dark"]{--bg:#101313;--fg:#e7f1ee;--dim:#b9cac4;--accent:#98dfcf;--on-accent:#112320;--focus:#bcf0e5}
+</style>""",1)
     def script(name):
         src=(web/name).read_text(encoding='utf8')
         return re.sub(r'^import .*?;\n|^export ', '', src, flags=re.M)

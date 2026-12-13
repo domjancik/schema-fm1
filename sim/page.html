@@ -3,44 +3,59 @@
 <title>Schéma Sound-1 · FM-1 simulator</title>
 <style>
 @font-face{font-family:'Barlow Semi Condensed';src:url(data:font/woff2;base64,@@FONT@@)}
-*{box-sizing:border-box}body{margin:0;color:#232524;background:#f3f2ed;font:15px Arial,sans-serif;--accent:#fa5b2c;--panel-lit:#ff7547;--panel-lit-white:#ff996b;--panel-lit-black:#ff9869}
-button,summary{cursor:pointer}button{font:inherit;color:inherit;border:1px solid #cccac2;background:transparent;border-radius:8px;padding:11px 15px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-button:hover{background:#e8e6df}button:active{transform:translateY(1px)}button:focus-visible,.ctl:focus-visible,summary:focus-visible{outline:3px solid #169688;outline-offset:3px}
+*{box-sizing:border-box}body{margin:0;color-scheme:dark;color:#e7f1ee;background:#101313;font:15px Arial,sans-serif;--accent:#98dfcf;--panel-lit:#e0fff6;--panel-lit-ink:#122e29;--panel-lit-white:#e0fff6;--panel-lit-black:#e0fff6;--panel-dim-white:url(#cap);--panel-dim-black:url(#cap)}
+a{color:var(--accent)}
+#panel .btnface~text{fill:#122e29}
+#panel .knob text{fill:#bdc6c3}
+.key-slot{fill:#438578}.key-led{fill:#152c28;transition:fill 65ms}
+.dim .key-led{fill:#40a58f}
+.mid .key-led{fill:#bcffed;filter:drop-shadow(0 0 3px #00eabb)}
+.lit .key-led,.held .key-led{fill:white;filter:drop-shadow(0 0 5px white)}
+.mid .keyface{fill:#acf1e0}
+#patch-manager,dialog,kbd,select,input{background:#19201f;color:#deeeea;border-color:#3d514c}
+.tap-list{display:grid;gap:14px;margin:18px 0}
+.tap-list[hidden]{display:none}.tap-list label{display:grid;grid-template-columns:78px 1fr 64px;align-items:center;gap:6px;font-size:14px}
+.tap-list input{width:100%;min-width:0;accent-color:var(--accent);margin:0}
+.tap-list output{text-align:right;font-variant-numeric:tabular-nums;color:var(--accent)}
+.tap-list i{height:3px;grid-column:1/-1;background:var(--accent);transform-origin:left}
+select{padding:8px;border-radius:6px}
+button,summary{cursor:pointer}button{font:inherit;color:inherit;border:1px solid #455751;background:transparent;border-radius:8px;padding:11px 15px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover{background:#263430}button:active{transform:translateY(1px)}button:focus-visible,.ctl:focus-visible,summary:focus-visible{outline:3px solid #98dfcf;outline-offset:3px}
 header,main,footer{width:min(1390px,92%);margin:auto}
 header,.row,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header{height:88px;border-bottom:1px solid #d4d4cb}
+header{height:88px;border-bottom:1px solid #34443e}
 .logo{font-size:27px;letter-spacing:-1.4px;font-weight:700;display:flex;align-items:center;gap:11px}
 .logo svg{width:33px;height:34px}
 .meta,.eyebrow,.badge,footer,.hint,.num{font:600 11px/1.5 'Courier New',monospace;letter-spacing:1.3px;text-transform:uppercase}
-.meta{color:#70726e;border-left:1px solid #c6c5bf;margin-left:9px;padding-left:19px}
-#sound{background:#232524;color:white;border-color:transparent;min-width:132px}#sound.on{background:#1a5a4c}
-#panic{border:0;color:#50524e;padding:9px}#meter{display:flex;align-items:end;height:22px;gap:3px}#meter i{width:3px;background:#cecec7;border-radius:1px}
+.meta{color:#a3b6af;border-left:1px solid #364842;margin-left:9px;padding-left:19px}
+#sound{background:#29413b;color:white;border-color:transparent;min-width:132px}#sound.on{background:#266455}
+#panic{border:0;color:#b7c9c3;padding:9px}#meter{display:flex;align-items:end;height:22px;gap:3px}#meter i{width:3px;background:#37433f;border-radius:1px}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,27%);gap:clamp(25px,3.4vw,62px);padding:34px 0 28px}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,2.5vw,38px);letter-spacing:-1.4px}h2{font-size:21px;letter-spacing:-.7px}
-.badge{color:#6a6b64;display:inline-flex;align-items:center;gap:7px;letter-spacing:1px}
-.badge:before{content:'';width:7px;height:7px;border-radius:100%;background:#278978}
+.badge{color:#b0c2bc;display:inline-flex;align-items:center;gap:7px;letter-spacing:1px}
+.badge:before{content:'';width:7px;height:7px;border-radius:100%;background:#72b4a5}
 body[data-edit="1"] .badge:before{background:var(--accent)}
-#routing{background:var(--accent);color:#201c19;border:0;padding:13px 17px}#routing:hover{background:#ff7950}
-.device{position:relative;margin:24px 0 30px;user-select:none;touch-action:none;filter:drop-shadow(0 6px 0 #202226) drop-shadow(0 14px 12px #26201733)}
+#routing{background:var(--accent);color:#112320;border:0;padding:13px 17px}#routing:hover{background:#bcf0e5}
+.device{position:relative;margin:24px 0 30px;user-select:none;touch-action:none;filter:drop-shadow(0 6px 0 #080909) drop-shadow(0 14px 12px #00000055)}
 #panel{display:block;width:100%;overflow:visible}
-.ctl{cursor:pointer;outline:none}.knob{cursor:ns-resize}.knob:hover .ring,.knob:focus .ring{stroke:#ffa269;stroke-width:2;opacity:1}
-.keyface,.btnface{filter:drop-shadow(0px 3.5px 0px #111318) drop-shadow(0px 4px 2px #11121875)}
-.ctl:hover .keyface,.ctl:hover .btnface{stroke:#ffa47d;stroke-width:2}
-.ctl.held .keyface,.ctl.held .btnface{fill:#ff7547!important;filter:none;transform:translateY(2px)}
+.ctl{cursor:pointer;outline:none}.knob{cursor:ns-resize}.knob:hover .ring,.knob:focus .ring{stroke:#98dfcf;stroke-width:2;opacity:1}
+.keyface,.btnface{filter:drop-shadow(0 2px 0 #43796f) drop-shadow(1px 4px 2px #122d2899)}
+.ctl:hover .keyface,.ctl:hover .btnface{stroke:#f3fff9;stroke-width:2}
+.ctl.held .keyface,.ctl.held .btnface{fill:#e0fff6!important;filter:none;transform:translateY(2px)}
 .knobface{filter:drop-shadow(1px 5px 4px #08090a)}
 #lcd{position:absolute;left:31.8%;top:9.6875%;width:20%;height:31.25%;background:black;cursor:zoom-in;border-radius:2px;image-rendering:pixelated}
 #lcd.big{width:min(73%,440px);height:auto;left:50%;top:45%;transform:translate(-50%,-50%);outline:9px solid #141516;box-shadow:0 25px 80px #0009;cursor:zoom-out;z-index:5}
-.bar{justify-content:flex-start;color:#555854;gap:21px;font-size:13px;flex-wrap:wrap}
-kbd{font:600 12px monospace;padding:3px 6px;border:1px solid #cbc9bf;border-bottom-width:2px;border-radius:5px;background:#fcfbf7}
-aside{border-left:1px solid #d4d4cb;padding-left:clamp(20px,2.5vw,40px);min-width:0}
-.eyebrow{color:#72756e}.num{color:#575953;letter-spacing:0;font-size:12px}
+.bar{justify-content:flex-start;color:#b2c4be;gap:21px;font-size:13px;flex-wrap:wrap}
+kbd{font:600 12px monospace;padding:3px 6px;border:1px solid #41564f;border-bottom-width:2px;border-radius:5px;background:#1d2825}
+aside{border-left:1px solid #34443e;padding-left:clamp(20px,2.5vw,40px);min-width:0}
+.eyebrow{color:#9eb5ac}.num{color:#a2b9b1;letter-spacing:0;font-size:12px}
 #native{display:block;width:240px;max-width:100%;height:auto;image-rendering:pixelated;cursor:crosshair;margin:15px auto 8px;background:#101616}
 #tree{position:absolute!important;width:1px;height:1px;clip-path:inset(50%);overflow:hidden!important}
 #tree{padding:17px 0 0;max-height:380px;overflow:auto}
 .block{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid #d5d5cd;border-radius:10px;background:#fffefa}
 .block strong{font-size:15px;display:block;letter-spacing:-.3px}
 .block small{display:block;color:#6c6d67;font-size:12px;margin-top:3px}
-.block .num{margin-left:auto}.block.sel{border-color:#ed6334;box-shadow:inset 0 0 0 1px #ed6334}
+.block .num{margin-left:auto}.block.sel{border-color:#98dfcf;box-shadow:inset 0 0 0 1px #98dfcf}
 .symbol{width:34px;height:34px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:#d7eae3;color:#266257}
 .modify{background:#e2e1f8;color:#534499}.combine{background:#ffdfc9;color:#b04112}
 .branches{position:relative;padding-left:18px;display:grid;gap:9px}
@@ -51,19 +66,20 @@ aside{border-left:1px solid #d4d4cb;padding-left:clamp(20px,2.5vw,40px);min-widt
 .link{height:23px;margin-left:29px;border-left:1px solid #92958c;position:relative}
 .link:after{content:'';border:solid #92958c;border-width:0 1px 1px 0;width:6px;height:6px;transform:rotate(45deg);position:absolute;bottom:4px;left:-4px}
 .output{font-size:13px;color:#555953;display:flex;align-items:center;gap:9px;padding-left:19px}
-.help{margin-top:26px;border-top:1px solid #d1d2ca;padding-top:22px}
+.help{margin-top:26px;border-top:1px solid #34443e;padding-top:22px}
 .help h3{font-size:18px;letter-spacing:-.45px;margin:9px 0}
-.help p,#status{color:#5c5e59;font-size:14px;line-height:1.55}
-#status{margin-top:13px;min-height:24px}#status.error{color:#ab321a}
+.help p,#status{color:#b9cac4;font-size:14px;line-height:1.55}
+#status{margin-top:13px;min-height:24px}#status.error{color:#ff9f8a}
 details{margin-top:17px;font-size:14px}summary{font-weight:600;padding:7px 0}details p{margin-top:9px}
-footer{border-top:1px solid #d4d4cb;padding:18px 0 35px;color:#797a73;font-size:10px}
+footer{border-top:1px solid #34443e;padding:18px 0 35px;color:#9eb2ab;font-size:10px}
 footer button{padding:0;border:none;font:inherit;letter-spacing:inherit;text-transform:inherit}
 dialog{width:min(640px,90vw);max-height:80vh;border:1px solid #aaa;border-radius:13px}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 monospace}
 @media(max-width:920px){main{grid-template-columns:1fr}aside{border:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:25px}.help{margin:0;padding:0;border:0}.simtype{display:none}.meta{font-size:10px;letter-spacing:0;margin-left:0;padding-left:7px}}
-@media(max-width:570px){header{height:67px}.logo{font-size:21px;gap:6px}.logo img{width:23px;height:23px}.logo{flex-wrap:wrap;max-width:170px;line-height:1}.logo .meta{flex-basis:100%;margin-left:29px;padding:0;border:0}#meter,.badge{display:none}#panic{padding:6px;font-size:12px}#sound{min-width:0;font-size:12px;padding:10px}.row{gap:6px}main{padding-top:22px;gap:22px}h1{font-size:24px}#routing{font-size:12px;padding:10px}aside{grid-template-columns:1fr}.bar{gap:13px;font-size:12px}.device{margin:19px 0 27px}footer{font-size:9px}.help{border-top:1px solid #ccc;padding-top:16px}}
+@media(max-width:570px){header{height:67px}.logo{font-size:21px;gap:6px}.logo img{width:23px;height:23px}.logo{flex-wrap:wrap;max-width:170px;line-height:1}.logo .meta{flex-basis:100%;margin-left:29px;padding:0;border:0}#meter,.badge{display:none}#panic{padding:6px;font-size:12px}#sound{min-width:0;font-size:12px;padding:10px}.row{gap:6px}main{padding-top:22px;gap:22px}h1{font-size:24px}#routing{font-size:12px;padding:10px}aside{grid-template-columns:1fr}.bar{gap:13px;font-size:12px}.device{margin:19px 0 27px}footer{font-size:9px}.help{border-top:1px solid #34443e;padding-top:16px}}
+@@PM_CSS@@
 </style></head>
-<body data-edit="0"><header><div class="logo"><img width="36" height="36" alt="" src="data:image/png;base64,@@LOGO@@">Schéma Sound-1<span class="meta"><span class="simtype">Instrument simulator · </span>Firmware v@@VERSION@@</span></div>
-<div class="row"><div id="meter" aria-label="Audio level"></div><button id="panic" title="Release all notes and stop playback (Escape)">All notes off</button><button id="sound">Enable audio</button></div></header>
+<body data-edit="0"><header><div class="logo"><img width="36" height="36" alt="" src="data:image/png;base64,@@LOGO@@">Schéma Sound-1<span class="meta"><span class="simtype">Instrument simulator · </span>v@@VERSION@@</span></div>
+<div class="row"><div id="meter" aria-label="Audio level"></div><a href="#patches" id="pm-link">Patches</a><button id="panic" title="Release all notes and stop playback (Escape)">All notes off</button><button id="sound">Enable audio</button></div></header>
 <main><section><div class="row"><div class="row"><h1>M-VAVE FM-1</h1><span class="badge" id="mode">Play mode</span></div><button id="routing">Edit routing</button></div>
 <div class="device"><svg id="panel" viewBox="0 0 1000 640" aria-label="FM-1 front panel"></svg><canvas id="lcd" width="240" height="240" title="Enlarge display" tabindex="0"></canvas></div>
 <div class="bar"><span><kbd>A</kbd> – <kbd>K</kbd> Play keys</span><span>↕ Drag or scroll knobs</span><span>Click display to zoom</span></div>
@@ -73,13 +89,14 @@ dialog{width:min(640px,90vw);max-height:80vh;border:1px solid #aaa;border-radius
 <div class="help"><div class="row"><span class="eyebrow">Try a layer</span><span class="num" id="progress"></span></div><h3 id="step"></h3><p id="instruction"></p>
 <details><summary>Control reference</summary>
 <p><b>Play</b> · PRESETS changes patches. ALGORITHM chooses an FM routing. SELECT switches macro banks. KNOB1–4 adjust macros. MASTER controls volume.</p>
-<p><b>Move</b> · In routing mode REC selects the input at the current seam, PLAY selects its parent, and ARP / SEQ select adjacent siblings. Click a card on the stack monitor to select it directly.</p><p><b>Layers</b> · In EDIT, hold SEL and press SEQ to create a stack below the current one. SEL + SELECT switches between stacks and MIX. On MIX, K1 selects a layer and K2 sets its audible level. In a lower stack, add Above as the second input of Drive. Offset 0 reads the nearest upper stack before its mix level. SEL + Delete removes the selected layer and Undo restores it.</p><p><b>Route</b> · Press EDIT or tap [ to open routing. Turn SELECT clockwise to follow inputs from left to right, finishing each branch before its parent. At the output it wraps to the first source. Counterclockwise retraces the path. ALGORITHM chooses a type. KNOB1 selects a property, KNOB2 adjusts it and KNOB3 sets the input slot.</p>
+<p><b>Move</b> · In routing mode REC selects the input at the current seam, PLAY selects its parent, and ARP / SEQ select adjacent siblings. Click a card on the stack monitor to select it directly.</p><p><b>Layers</b> · In EDIT, hold SEL and press SEQ to create a stack below the current one. SEL + SELECT switches between stacks and MIX. On MIX, K1 selects a layer and K2 sets its audible level. In a lower stack, add Above as the second input of Drive. Offset 0 reads the nearest upper stack before its mix level. SEL + Delete removes the selected layer and Undo restores it.</p><p><b>Route</b> · Press EDIT or tap [ to open routing. Turn SELECT clockwise to follow inputs from left to right, finishing each branch before its parent. At the output it wraps to the first source. Counterclockwise retraces the path. Press Insert, Input or Exchange to preview a block in the grid. SELECT scrolls through compatible blocks. ALGORITHM jumps between Create, Modify and Combine. KNOB1 jumps between groups, including Tone, Modulation and Space under Modify. Play the right keys to audition. Press the same command again to apply, or EDIT to cancel. For a quick edit, turn ALGORITHM before pressing the command. KNOB1 selects a property, KNOB2 adjusts it and KNOB3 moves the amber caret. In a gap, Input adds a sibling. Under a branch, Input or Insert adds a block between that branch and its parent. Choose a gap for Move or Recall. Insert, Input, Exchange and Map glow more strongly than supporting commands. The brightest key shows a press, a marked branch or the command to confirm.</p>
+<p><b>Timing</b> · In Modify, choose Timing with KNOB1. Lag delays a control value. Wait starts the input branch later. Sync follows the tempo set on SEQ or incoming MIDI clock. Glide slides the pitch of its input from the previous note. Amount sets how much of the interval to slide. Glide requires Schéma 0.13 or later.</p>
 <p><b>Master FX</b> · Press FX in play mode for the post-mix stack. SELECT chooses a stage, ENV inserts, LFO deletes, and KNOB4 moves. KNOB1 sets mix, KNOB2 chooses the effect, and KNOB3 edits its named parameter. SAVE on this page stores the chain independently of sound presets. Delay, chorus, and reverb each use 8 KiB of the 16 KiB master delay pool. GLO shows target RAM and buffer-pool reservations rounded up to KiB.</p><p><b>Live feedback</b> · In routing mode press FX to cycle through scope and meters, meters only, and off. Play a key on the right to see the selected signal. FX keeps its effects function in play mode.</p><p><b>Map</b> · Choose a property with KNOB1. Map opens an attached stack directly. Hold SEL (] in the simulator) to preview shortcuts for the selected property. Hold Map to change its source, including inside a driver. SEL + Map is a shortcut to the same chooser. For example, open Osc Width’s LFO, select Rate, and press SEL + Map to attach another driver. SEL + PLAY returns one level to the owning property. For a property without a stack, press Map to choose a source. Turn SELECT to Driver stack, Macro 1–8, or Unmapped. Press Map to apply, or EDIT to cancel. ALGORITHM chooses the first block for a new stack. Hold SEL and turn KNOB3 for the low endpoint. KNOB4 sets the high endpoint. Source labels on the owner show which properties are driven.</p>
 <p><b>Play again</b> · HOME exits. SAVE writes to this browser. Preset changes discard unsaved edits. Escape stops notes and transport. The 15 rightmost keys still play in routing mode.</p>
 <p><b>Edit map</b> · Hold EDIT for the two-row shortcut map. Touch a left-hand key to preview its action. Release EDIT to return. The right-hand keys still play. In the simulator, hold [ while clicking a key.</p><p><b>Audio stats</b> · GLO shows audio stats while you play. DSP % is the smoothed hardware render load. AVG/VOICE % averages the measured render time per sounding voice over a quarter second, including its share of output processing. CAP shows the current adaptive polyphony limit. Mono plays one note. HW marks hardware-only measurements in the simulator. LATE counts missed DMA deadlines since boot, with + showing new misses since opening. MIX PEAK % measures the synth mix before the limiter, effects and MASTER. CLIP BLOCKS + counts render blocks that exceeded that limiter since opening. VOICES shows sounding voices (including releases) / current cap. LOAD SHEDS counts active voices dropped for CPU headroom since boot. The browser has no FM-1 timing measurements. Hold SEL and press GLO for mono/poly.</p><p><b>Keyboard</b> · Follow the letters printed on the keys. The [ and ] keys hold EDIT and SEL. Use Shift while turning a knob for larger steps.</p>
 </details></div></aside></main>
 @@MANAGER@@
-<footer><span>Local simulation &nbsp; / &nbsp; No device connection</span><a style="color:inherit" href="Install-Schema-FM1.html" target="_blank" rel="noopener">Install on USB FM-1 ↗</a><button id="credits">Credits &amp; licenses</button></footer>
+<footer><span>Local simulation &nbsp; / &nbsp; No device connection</span><a style="color:inherit" href="Install-Schema-FM1.html" target="_blank" rel="noopener">Install on USB FM-1 · v@@VERSION@@ ↗</a><button id="credits">Credits &amp; licenses</button></footer>
 <dialog><form method="dialog"><button>Close</button></form><pre>FM-1 panel and host · Charles Vestal, fm1-base (MPL-2.0)
 https://github.com/charlesvestal/fm1-base/tree/bdbd5411803d821b5ce615345f6d2c5569b68589
 @@NOTICE@@</pre></dialog>

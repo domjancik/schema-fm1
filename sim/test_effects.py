@@ -12,7 +12,7 @@ with sync_playwright() as pw:
   p.wait_for_function(f'snap[18]==={k} && !snap[6]')
  p.keyboard.up('k');p.wait_for_function("document.body.dataset.gates==='0'")
  p.locator('#patch-manager summary').click()
- p.locator('[data-pm="sim"]').click();p.wait_for_function('pmClip?.length===362')
+ p.locator('[data-pm="sim"]').click();p.wait_for_function('pmClip?.length===362 && !pmBusy')
  assert p.evaluate('pmValidate(pmClip)')==3 and p.evaluate('pmClip[0]')==21
  assert not errors,errors
  b.close()

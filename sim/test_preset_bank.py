@@ -10,8 +10,8 @@ with sync_playwright() as pw:
     page.goto(Path('outputs/Schema-FM1-Presets.html').resolve().as_uri())
     page.wait_for_function("snap?.[8]===13")
     picker=page.get_by_role('combobox',name='Sound preset')
-    assert picker.locator('option').count()==8
-    for slot in range(14,22):
+    assert picker.locator('option').count()==13
+    for slot in range(14,27):
         picker.select_option(str(slot))
         page.wait_for_function(f"snap[8]==={slot-1}")
         assert str(slot) in page.locator('#progress').inner_text()
@@ -21,4 +21,4 @@ with sync_playwright() as pw:
         page.wait_for_function("snap[7]===0")
     assert not errors,errors
     browser.close()
-print('PASS: browser boots on Folded Brass and plays and releases all eight selectable patches')
+print('PASS: browser boots on Folded Brass and plays and releases all thirteen selectable patches')

@@ -17,13 +17,15 @@ const chord = (1<<12)|(1<<16)|(1<<19);
 const demoEvents = new Map([
   [6, ['keys',1<<12]], [16,['keys',chord]], [46,['keys',0]],
   [54,['buttons',1<<PANEL_BTN.EDIT]], [58,['buttons',0]],
-  [80,['keys',1]], [84,['keys',0]], // Wrap the selected stack in Add.
-  [105,['turn',1,-7]],                // Choose Osc instead of Add.
-  [125,['keys',2]], [129,['keys',0]], // Add the oscillator as another input.
+  [80,['keys',1]], [84,['keys',0]],
+  [93,['turn',1,1]], // Modify to Combine.
+  [105,['keys',1]], [109,['keys',0]],
+  [125,['keys',2]], [129,['keys',0]],
+  [146,['keys',2]], [150,['keys',0]],
   [165,['buttons',1<<PANEL_BTN.HOME]], [169,['buttons',0]],
   [181,['keys',chord]], [209,['keys',1<<19]], [222,['keys',0]]
 ]);
-const stageLabels=new Map([[16,'Play a chord'],[54,'EDIT · Stack'],[80,'Insert · Add'],[105,'Algorithm · Osc'],
+const stageLabels=new Map([[16,'Play a chord'],[54,'EDIT · Stack'],[80,'Insert'],[93,'Combine · Add'],[105,'Insert · Add'],
   [125,'Add input · Osc'],[165,'Home · Play'],[239,'Play the keys']]);
 let demoFrame=0, nextFrame=0, visible=true, paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function demoButton(){
@@ -33,7 +35,7 @@ function paintDemo(){
   const bytes=new Uint8Array(hero.memory.buffer,hero.schema_snapshot(),385);
   update(bytes.slice(),'');
   draw(new Uint16Array(hero.memory.buffer,hero.web_fb(),57600));
-  P.lights(hero.web_lit_buttons(),hero.web_lit_keys());
+  panelLights(hero.web_lit_buttons(),hero.web_lit_keys(),hero.web_dim_keys(),hero.schema_mid_keys());
 }
 function demoTick(now){
   if(started)return;

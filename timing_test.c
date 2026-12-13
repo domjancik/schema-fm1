@@ -22,7 +22,40 @@ static void check_echo(int type,int tone){
  assert(heard>=expected && heard<expected+2*stride);
  printf("%s %s: first repeat at sample %u\n",effects[type],master_units(chain.stage[0]),heard);
 }
+static void check_master_capacity(void){
+ chain=(MasterChain){3,{{3,100,10},{0,100,10},{5,100,80}}};
+ master_sel=0;reset_master();
+ int delay=master_state[1].line,room=master_state[2].line;
+ assert(delay>=0 && room>=0 && delay!=room);
+ for(int t=0;t<7;t++){
+  master_turn(EN_K2,t-chain.stage[0].type);
+  assert(chain.stage[0].type==t);
+  assert(chain.waiting==time_effect(t) && line_count(&chain)==2);
+ }
+ assert(chain_valid(&chain));
+ float sample=process_fx(.5f);
+ assert(sample==.5f*.55f*.55f); /* Only the two active wet paths. */
+ assert(master_state[0].line==-1 && master_state[2].valid==1);
+ master_turn(EN_K4,1);
+ assert(chain.waiting==2 && master_state[0].line==delay && master_state[2].line==room);
+ reset_master(); /* Same leases on recall, even with a waiter before Reverb. */
+ assert(chain.waiting==2);
+ process_fx(.5f);
+ master_sel=0;master_turn(EN_K1,-100);
+ assert(!chain.waiting && master_state[1].line==delay && master_state[1].valid==0);
+ assert(master_state[2].line==room && master_state[2].valid==1);
+ master_turn(EN_K1,80);
+ assert(chain.waiting==1);
+ master_sel=1;master_remove();
+ assert(!chain.waiting && master_state[0].line==delay && master_state[1].valid==1);
+ master_sel=0;master_insert();master_turn(EN_K2,-2);
+ assert(chain.waiting==2);
+ master_sel=2;master_turn(EN_K2,-2);
+ assert(!chain.waiting && master_state[1].line==room);
+ puts("PASS: master RAM bypass, recall, move and automatic activation");
+}
 int main(void){
+ check_master_capacity();
  for(int type=0;type<=6;type+=6){
   check_echo(type,0);check_echo(type,67);check_echo(type,100);
  }

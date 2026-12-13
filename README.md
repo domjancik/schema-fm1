@@ -27,11 +27,15 @@ In [Orbit PWM](https://schema-sound-1.vercel.app/Schema-FM1-Orbit.html), press *
 
 To share a signal across several parameters, put it in a layer. [Folded Brass](PRESETS.md#folded-brass) uses a silent layer to open a filter and narrow a pulse wave with the same envelope. Each key starts its own copy of that gesture.
 
+## One envelope, three arrivals
+
+[Try Ripple Triad in the offline simulator](outputs/Schema-FM1-Ripple.html). One silent layer shapes three oscillator levels. Drag the fifth and octave past each other to change their order. **Lag** reads earlier points on the same envelope. **Wait** starts a whole branch later, including its own oscillator and envelope. [Explore all five timing patches](PRESETS.md#timing-presets).
+
 ## Where the patch ends
 
 A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) hears the whole instrument. Start the sequence and change presets. The old sound’s repeats carry over into the new one.
 
-[Control reference](outputs/Guide.md) · [Simulator and USB patch manager](https://schema-sound-1.vercel.app/Schema-FM1.html) · [Firmware releases](https://github.com/domjancik/schema-fm1/releases) · [Build from source](DEVELOPMENT.md)
+[Control reference](outputs/Guide.md) · [Patch manager](https://schema-sound-1.vercel.app/Schema-FM1.html#patches) · [Firmware releases](https://github.com/domjancik/schema-fm1/releases) · [Build from source](DEVELOPMENT.md)
 
 **Before installing**, back up your presets and settings. Schéma uses its own patch format and installing firmware can erase existing data.
 

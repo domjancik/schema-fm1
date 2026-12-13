@@ -17,12 +17,12 @@ enum {
   MUL,
   RETIRED_DRIVE, /* patch format ID 11 */
   LAYERS, ABOVE, SATURATE, COMPRESS_FX, TREMOLO_FX, PHASER_FX,
-  CHORUS_FX, FLANGER_FX, DELAY_FX, REVERB_FX,
+  CHORUS_FX, FLANGER_FX, DELAY_FX, REVERB_FX, LAG, WAIT, GLIDE,
   KINDS
 };
 static const char *const kinds[] = {"-",      "FM6",   "Osc",      "LFO",
                                     "MIDI",   "Macro", "Gain",     "ADSR",
-                                    "Filter", "Add",   "Multiply", "","Layers","Above","Saturate","Comp","Tremolo","Phaser","Chorus","Flanger","Delay","Reverb"};
+                                    "Filter", "Add",   "Multiply", "","Layers","Above","Saturate","Comp","Tremolo","Phaser","Chorus","Flanger","Delay","Reverb","Lag","Wait","Glide"};
 static const char *const fields[][4] = {
     {"", "", "", ""},
     {"Index", "Ratio", "Feedback", "Decay"},
@@ -43,7 +43,7 @@ static const char *const fields[][4] = {
     {"Rate","Depth","Mix",""},
     {"Rate","Depth","Mix",""},
     {"Time","Feedback","Mix",""},
-    {"Decay","Damping","Mix",""}};
+    {"Decay","Damping","Mix",""},{"Time","Sync","Feed","Mix"},{"Time","Sync","Repeat","Decay"},{"Time","Sync","Amount",""}};
 static const char *const actions[] = {"Insert", "Input",  "Exchange", "Mark",
                                       "Move",   "Delete", "Store",    "Recall",
                                       "Left",   "Right",  "Map",      "Undo"};
@@ -69,13 +69,19 @@ typedef struct {
   int stage;
 } State;
 typedef struct {unsigned writes,filled;int owner,kind,phase;float sum,previous,next;} FxCursor;
+enum { LAG_LINES=4 };
+typedef struct { unsigned key, first, tick; } ControlHistory;
 typedef struct {
   State state[16];
   int source, note, gate, deferred;
+  int previous_note;float glide_offset;
   float inc, velocity, fade, last_sample;
   uint32_t age;
+  ControlHistory history[LAG_LINES];
+  unsigned release_age,linger,shift;
   FxCursor fx_cursor[2];
   int16_t fx_ring[2][512];
+  uint8_t controls[LAG_LINES][256];
 } Voice;
 typedef struct {
   struct {
@@ -88,11 +94,12 @@ typedef struct {
   Graph g, branch, undo;
   Voice v[12];
   float layer_signal[4];int layer_index;
+  int tempo;
   int voice_limit; uint32_t steals,sheds;float residual;
   int sel, slot, choice, field, mark, edit, oct, algorithm, mono, page, preset,
       bank, failed;
   uint8_t mac[8], down[27], sent[27], cc[128], pressure;
-  uint8_t sustain[49];
+  uint8_t sustain[49],last_key[50]; /* panel, 48 MIDI channels, sequencer */
   float pitch;
   void (*tx)(int, int);
 } Synth;
@@ -115,7 +122,7 @@ static Node make_node(int k) {
                                         {100, 100, 100, 100},
                                         {0},
                                         {0, 0, 100},{100,100,100,100},{0},
-   {35,40,65},{35,65,100},{30,65,100},{25,80,70},{30,65,45},{22,75,50},{80,45,35},{72,35,35}};
+   {35,40,65},{35,65,100},{30,65,100},{25,80,70},{30,65,45},{22,75,50},{80,45,35},{72,35,35},{35,0,0,100},{35,0,0,40},{40,0,100}};
   Node n = {0};
   n.kind = k;
   for (int i = 0; i < 4; i++)
@@ -129,6 +136,7 @@ static int driver_owner(const Graph*g,int root,int*field){
   if(driver_id(g->n[i].p[j])==root){*field=j;return i;}
  return -1;
 }
+static inline int buffered_fx(int kind){return kind>=CHORUS_FX && kind<=REVERB_FX;}
 static inline int driven(const Node*n){return n->p[0].lane>=9||n->p[1].lane>=9||n->p[2].lane>=9||n->p[3].lane>=9;}
 static int walk(const Graph *g, int id, unsigned *seen) {
   if (id < 0 || id >= 16 || (*seen & (1u << id)))
@@ -149,7 +157,10 @@ static int walk(const Graph *g, int id, unsigned *seen) {
   return 1;
 }
 static int graph_layout_ok(const Graph *g) {
-  int buffered=0;for(int i=0;i<16;i++)if(g->n[i].kind>=CHORUS_FX && ++buffered>2)return 0;
+  int buffered=0,lag=0;for(int i=0;i<16;i++){
+  if(buffered_fx(g->n[i].kind) && ++buffered>2)return 0;
+  if(g->n[i].kind==LAG && ++lag>LAG_LINES)return 0;
+ }
   unsigned seen = 0;
   if (!walk(g, g->root, &seen))
     return 0;
@@ -305,18 +316,26 @@ static inline int upgrade_graph(Graph *graph){
  if(!valid(&copy))return 0;
  *graph=copy;return 1;
 }
+/* Positions 0..4 are gaps. The next four designate existing input edges.
+   This is editor state only, never part of a stored graph. */
+enum { EDGE_BASE=5 };
+static inline int input_edge(const Synth*s){
+ int edge=s->slot-EDGE_BASE;
+ return s->mark<0 && edge>=0 && edge<s->g.n[s->sel].count?edge:-1;
+}
 static void command(Synth *s, int op) {
   Graph *g = &s->g, prior = *g;
   int x = s->sel, k = s->choice, r = x, at = 0, p = parent_id(g, x, &at);
   Node *n = &g->n[x];
+  int edge=input_edge(s);
   int pos = bound(s->slot, 0, n->count);
   s->failed = 0;
   switch (op) {
   case 0:
-    r = wrap(g, x, k);
+    r = wrap(g, edge>=0?n->in[edge]:x, k);
     break;
   case 1:
-    r = attach(g, x, k, pos);
+    r = edge>=0?wrap(g,n->in[edge],k):attach(g,x,k,pos);
     break;
   case 2:
     if (n->count > cap(k))
@@ -329,6 +348,7 @@ static void command(Synth *s, int op) {
     }
     break;
   case 3:
+    if(edge>=0)s->slot=edge;
     s->mark = x;
     return;
   case 4:
@@ -353,7 +373,7 @@ static void command(Synth *s, int op) {
     save_branch(s, x);
     return;
   case 7:
-    r = recall(s, x, pos);
+    r = edge>=0?-1:recall(s, x, pos);
     break;
   case 8:
   case 9:
@@ -413,6 +433,7 @@ static inline float resolved_at(Synth *s,int id,int field){
 }
 static inline float resolved_parameter(Synth *s){return resolved_at(s,s->sel,s->field);}
 static float render_node(Synth*,Voice*,int,int,float);
+#include "app/signal_time.h"
 static inline __attribute__((always_inline)) float render_value(Synth *s, Voice *v, int id, int override,float value) {
   Node *n = s->g.n + id;
   State *z = v->state + id;
@@ -431,9 +452,12 @@ static inline __attribute__((always_inline)) float render_value(Synth *s, Voice 
     s->layer_index=0;return mix;
   }
   if(n->kind==ABOVE){int src=s->layer_index-1-bound((int)(p[0]+.5f),0,2);return src>=0?s->layer_signal[src]:0;}
+  if(n->kind==GLIDE)return glide_branch(s,v,id,a,b,c);
+  if(n->kind==WAIT)return wait_branch(s,v,id,a,b,c,d);
   float x = n->count ? render_node(s, v, n->in[0], -1, 0) : 0;
+  if(n->kind==LAG)return control_lag(s,v,id,x,a,b,c,d);
   if(n->kind>=SATURATE)return run_effect(v,id,n->kind,n->kind>=CHORUS_FX?fx_slot(&s->g,id):0,x,a,b,c);
-  float inc = v->inc * s->pitch;
+  float inc = (v->glide_offset?glide_tuning(v->note,v->glide_offset):v->inc) * s->pitch;
   switch (n->kind) {
   case ADD:
   case MUL:
@@ -468,7 +492,7 @@ static inline __attribute__((always_inline)) float render_value(Synth *s, Voice 
   case LFO: {
     float step =
         n->kind == OSC
-            ? tuning(v->note + (int)(p[0] * .48f + .5f) - 24) * s->pitch
+            ? glide_tuning(v->note + (int)(p[0] * .48f + .5f) - 24,v->glide_offset) * s->pitch
             : (.05f + a * a * 30) / 44100;
     float ph = z->ph[0] = cycle(z->ph[0] + step);
     int wave = (int)((n->kind == OSC ? b : d) * 3 + .5f);
@@ -519,7 +543,7 @@ static float render_node(Synth*s,Voice*v,int id,int override,float value){
   }
   return x;
 }
-static int feedback_control(int kind){return kind==MACRO||kind==MIDI||kind==LFO;}
+static int feedback_control(int kind){return kind==MACRO||kind==MIDI||kind==LFO||kind==LAG;}
 static void feedback_history(Synth*s){
   int kind=s->g.n[s->sel].kind;
   if(s->fb.scope_id!=s->sel||s->fb.scope_kind!=kind){
@@ -541,10 +565,11 @@ static float mix_sample(Synth *s) {
     Voice *v = s->v + i;
     if (!v->fade)
       continue;
+    if(!v->gate&&!v->release_age)v->release_age=v->age+1;
     out += render_node(s, v, s->g.root, -1, 0) * v->velocity * v->fade;
     if(s->fb.mode==2)s->fb.voice_chosen=1;
     v->age++;
-    if (!v->gate)
+    if (!v->gate && v->age>=v->release_age+v->linger)
       v->fade = unit(v->fade - .00002268f);
   }
   if(s->fb.mode==2)feedback_history(s);
@@ -589,6 +614,12 @@ static void note_event(Synth *s, int source, int note, int vel) {
  if(!best)return;
  if(best->fade){if(!same)s->steals++;retire_voice(s,best);}
  memset(best,0,__builtin_offsetof(Voice,fx_ring));
+ int input=source==80?49:source;
+ best->previous_note=note;
+ if((unsigned)input<50){
+  if(s->last_key[input])best->previous_note=s->last_key[input]-1;
+  s->last_key[input]=note+1;
+ }
  best->source=source;best->note=note;best->velocity=vel/127.f;best->gate=1;best->fade=1;best->inc=tuning(note);
 }
 static void release_keys(Synth *s) {
@@ -606,6 +637,7 @@ static void panic_all(Synth *s) {
   release_keys(s);s->residual=0;
   memset(s->v, 0, sizeof s->v);
   memset(s->sustain, 0, sizeof s->sustain);
+  memset(s->last_key,0,sizeof s->last_key);
 }
 static void mode(Synth *s, int edit) {
   release_keys(s);
@@ -664,6 +696,7 @@ static void midi(Synth *s, int port, int st, int x, int y) {
 static void init(Synth *s, void (*tx)(int, int)) {
   memset(s, 0, sizeof *s);
   s->tx = tx;
+  s->tempo=120;
   s->voice_limit=12;
   s->pitch = 1;
   s->mark = -1;

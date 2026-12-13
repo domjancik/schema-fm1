@@ -1,5 +1,7 @@
 #include "../core.h"
-static Synth syn;
+/* The voice state includes audio rings and control histories. Keep the
+   contiguous, zero-initialised bank in the dedicated buffer region. */
+static PLAT_POOL Synth syn;
 #include "grid.h"
 #include "layers.h"
 #include "options.h"
@@ -19,6 +21,8 @@ _Static_assert(sizeof(Memory) <= PLAT_STORE_MAX,
                "settings must fit one journal sector");
 #include "master_types.h"
 static struct { Memory legacy; MasterChain master; } settings;
+/* The waiting mask occupies the first of three old padding bytes. */
+_Static_assert(sizeof settings == sizeof(Memory)+16,"preserve master settings layout");
 #define mem settings.legacy
 #define chain settings.master
 typedef struct {
@@ -31,6 +35,16 @@ static PLAT_POOL PatchBank banks[16];
 #define CURRENT_STEPS mem.patterns[mem.seq]
 static unsigned ticks, external_time;
 static int external_sync;
+static unsigned clock_start,clock_count,clock_tempo;
+static void measure_clock(unsigned now){
+ if(!external_sync || now-external_time>600){clock_count=clock_tempo=0;}
+ if(!clock_count){clock_start=now;clock_count=1;return;}
+ if(++clock_count==13){
+  unsigned span=now-clock_start;
+  if(span>=124 && span<=752)clock_tempo=bound((30000+span/2)/span,40,240);
+  clock_start=now;clock_count=1;
+ }
+}
 static Patch *slot_at(int i) { return &banks[i / 8].patches[i % 8]; }
 static int bank_ok(int id) {
   PatchBank *b = &banks[id];
@@ -51,9 +65,11 @@ static int playing, recording, arp, step_no, generated, dirty_screen,
     write_pending;
 /* UI-only hold gesture. Shortcut presses during the gesture never reach key(). */
 static struct {int held,entered,map,preview;uint32_t start,hint_at;const char *hint;} help;
+static int macro_focus;static uint32_t macro_at;
 static void edit_hint(const char*t){help.hint=t;help.hint_at=plat_ms();dirty_screen=1;}
 static const char*const edit_desc[]={"Wrap block with chosen type","Add an input at the selected slot","Replace block type, keep inputs","Mark branch to move","Move marked branch to selected input","Remove block, reconnect single input","Store selected branch","Recall stored branch as an input","Shift branch one input left","Shift branch one input right","Choose macro or driver stack","Restore previous routing edit"};
 static const char*const edit_done[]={"Block inserted","Input added","Block type replaced","Marked: select destination, then Move","Branch moved","Block removed","Branch stored","Branch recalled","Branch shifted left","Branch shifted right","Macro assignment changed","Previous routing restored"};
+#include "block_picker.h"
 #include "voice_cost.h"
 static VoiceCostWindow voice_cost;
 static struct {uint32_t since,last,base_clips;int open;volatile uint32_t clipped;volatile float peak;} audio_stats;
@@ -130,6 +146,7 @@ static void map_key(int down,int sel_held){
  dirty_screen=1;
 }
 static void recall_patch(int index) {
+ pick_finish(0);
  map_gesture.pending=0;
  map_open=0;
  Graph graph=slot_at(index)->g;
@@ -165,6 +182,7 @@ static int memory_ok(void) {
   return 1;
 }
 void app_init(void) {
+  memset(&picker,0,sizeof picker);
   init(&syn, transmit);syn.fb.mode=2;
   buttons_old = keys_old = 0;memset(&help,0,sizeof help);help.preview=-1;
   transport_off();
@@ -178,6 +196,7 @@ void app_init(void) {
   }
   if(loaded!=sizeof settings || !chain_valid(&chain))chain=(MasterChain){1,{{mem.effect,mem.fx,mem.effect==0?100:50}}};
   master_sel=0;master_notice=0;reset_master();
+  clock_count=clock_tempo=0;
   external_sync = 0;
   for (int b = 0; b < 16; b++) {
     PatchBank *bank = &banks[b];
@@ -225,6 +244,7 @@ void app_overload(void){
 void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
   static float mixed[128];
   /* A host callback may be larger. Never overrun the fixed workspace. */
+  syn.tempo=external_sync&&clock_tempo?(int)clock_tempo:mem.tempo;
   float gain = (float)master * (8300000.f / 4096);
   float peak=0;
   for(uint32_t off=0;off<frames;off+=128){
@@ -298,6 +318,7 @@ static void panel_turn(int e, int delta) {
   if (!delta)
     return;
   dirty_screen = 1;
+  macro_focus=0;
   if(help.map)return;
   if(map_open){if(e==EN_SELECT||e==EN_K1)turn_map_source(delta);return;}
   if(e!=EN_SELECT || syn.mark<0)help.hint=0;
@@ -321,11 +342,18 @@ static void panel_turn(int e, int delta) {
         mem.seq = bound(mem.seq + delta, 0, 15);
       } else if (syn.page == 2 && e == EN_K1)
         mem.tempo = bound(mem.tempo + delta, 40, 240);
-      else
+      else{
         syn.mac[j] = bound(syn.mac[j] + delta, 0, 100);
+        macro_focus=j+1;macro_at=plat_ms();
+      }
     }
     return;
   }
+  if(picker.active){
+    if(e==EN_SELECT||e==EN_ALGO||e==EN_K1)pick_turn(e,delta);
+    return;
+  }
+  picker.quick=e==EN_ALGO;
   if(e==EN_SELECT){if(buttons_old&(1u<<B_SEL))layer_switch(delta);else grid_turn(delta,visible_root());}
   if (e == EN_ALGO)
     {int index=syn.choice-(syn.choice>RETIRED_DRIVE);
@@ -340,8 +368,15 @@ static void panel_turn(int e, int delta) {
     if (buttons_old & (1u << B_SEL)){
       if(available)
       p->lo = bound(p->lo + delta, 0, 100);
-    }else
-      syn.slot = bound(syn.slot + delta, 0, syn.g.n[syn.sel].count);
+    }else{
+      grid_input_turn(delta);
+      int edge=input_edge(&syn);
+      if(edge>=0){
+        static char label[]="Under input 1   Insert or Input";
+        label[12]='1'+edge;edit_hint(label);
+      }else if(syn.g.n[syn.sel].count==cap(syn.g.n[syn.sel].kind))
+        edit_hint("Insert below selected block");
+    }
   }
   if (e == EN_K4 && available)
     p->hi = bound(p->hi + delta, 0, 100);
@@ -351,6 +386,12 @@ static void panel_buttons(uint32_t b) {
   if((buttons_old^b)&(1u<<B_SEL))dirty_screen=1;
   buttons_old=b;
   uint32_t ed=1u<<B_EDIT;
+  if(picker.active && hit){
+    if(hit&ed){pick_finish(0);return;}
+    if(hit&(1u<<B_HOME))pick_finish(0);
+    else return;
+  }
+  if(hit && syn.edit)picker.quick=!!(hit&((1u<<B_ENV)|(1u<<B_LFO)));
   if(map_open && (hit&(1u<<B_EDIT))){map_open=0;dirty_screen=1;return;}
   if(hit&(1u<<B_HOME)){map_open=0;
     help.held=help.map=0;help.hint=0;transport_off();mode(&syn,0);syn.page=0;dirty_screen=1;return;
@@ -365,6 +406,7 @@ static void panel_buttons(uint32_t b) {
     help.held=help.map=0;help.hint=0;dirty_screen=1;
     if(help.entered)edit_hint("Left 12 keys edit. Hold EDIT for map");
   }
+  if(macro_focus && (hit || plat_ms()-macro_at>=1800)){macro_focus=0;dirty_screen=1;}
   if(help.hint && plat_ms()-help.hint_at>=2200){help.hint=0;dirty_screen=1;}
   if(!hit || help.held)return;
   dirty_screen=1;
@@ -418,6 +460,29 @@ static void panel_buttons(uint32_t b) {
     next_step = plat_ms();
   }
 }
+/* Steady command groups, with the bright layer reserved for live actions. */
+static void panel_lights(uint32_t btn,uint32_t keys){
+ uint32_t b=btn|(recording?1u<<B_REC:0)|(playing?1u<<B_PLAY:0)|(arp?1u<<B_ARP:0);
+ if(!syn.edit){
+  plat_leds(b,keys);plat_lights_mid(0,0);return;
+ }
+ const uint32_t map=1u<<10,mark=1u<<3,move=1u<<4;
+ uint32_t mid=7u|map,dim=4095u;
+ if(picker.active || map_open){
+  keys|=picker.active?1u<<picker.op:map;
+  mid=dim=0;
+ }else if((btn&(1u<<B_SEL)) && !help.held){
+  mid=map;dim=1u<<5;
+ }else if(syn.mark>=0){
+  keys|=mark;mid|=move;
+ }
+ b|=1u<<B_EDIT;
+ /* Match plat_leds' normal green PLAY and button glow. */
+ b=(b&~(1u<<B_PLAY))|(b&(1u<<B_PLAY)?LED_PLAY_GREEN:0);
+ uint32_t all=((1u<<NB)-1u-(1u<<B_PLAY))|LED_PLAY_GREEN;
+ plat_lights(b,keys,all&~b,dim&~(mid|keys),2);
+ plat_lights_mid(0,mid&~keys);
+}
 static void panel_input(void) {
   touch_poll();
   uint32_t keys = touch_keys(), btn = plat_buttons(), pkt;
@@ -427,7 +492,7 @@ static void panel_input(void) {
   for (int e = 0; e < NE; e++)
     panel_turn(e, plat_enc(e));
   if(map_gesture.pending){
-   if(!syn.edit || help.held || syn.sel!=map_gesture.node || syn.field!=map_gesture.field)
+   if(!syn.edit || picker.active || help.held || syn.sel!=map_gesture.node || syn.field!=map_gesture.field)
     map_gesture.pending=0;
    else if((keys&(1u<<10)) && plat_ms()-map_gesture.started>=360){
     map_gesture.pending=0;map_press(1);dirty_screen=1;
@@ -439,11 +504,20 @@ static void panel_input(void) {
       if(k<12 && syn.edit && help.held && v){
         help.map=1;help.preview=k;dirty_screen=1;continue;
       }
+      if(v && syn.edit && k<12 && !map_open){
+        if(picker.active){
+          if(k==picker.op)pick_finish(1);
+          else if(k==11)pick_finish(0);
+          continue;
+        }
+        int quick=picker.quick;picker.quick=0;
+        if(k<3 && !quick){pick_start(k);continue;}
+      }
       if(syn.edit && k<12 && (map_open||k==10)){
        if(k==10)map_key(v,btn & (1u<<B_SEL));
        continue;
       }
-      if (arp && v) {
+      if (arp && v && !(syn.edit && k<12)) {
         held_arp |= 1u << k;
         syn.down[k] = 1;
       } else {
@@ -458,7 +532,8 @@ static void panel_input(void) {
           const char*msg=edit_done[k];
           if(syn.failed){
             msg="Edit refused. Check branch or slot";
-            if(k==1 && n->count>=cap(n->kind))msg="No free input on this block";
+            if(k==1 && input_edge(&syn)<0 && n->count>=cap(n->kind))msg="No free input on this block";
+            if(k==7 && input_edge(&syn)>=0)msg="Choose a gap for Recall";
             if(k==4 && syn.mark<0)msg="Mark a branch before Move";
             if(k==5 && n->count>1)msg="Move inputs out before Delete";
           }
@@ -500,6 +575,7 @@ static void panel_input(void) {
     if ((st & 240) == 192 && x < 128)
       recall_patch(x);
     else if (st == 248) {
+      measure_clock(plat_ms());
       if(!external_sync)dirty_screen=1;
       external_time = plat_ms();
       external_sync = 1;
@@ -527,6 +603,7 @@ static void panel_input(void) {
   }
   uint32_t now = plat_ms();
   if (external_sync && now - external_time > 600) {
+    clock_count=clock_tempo=0;
     external_sync = 0;
     transport_off();
     dirty_screen = 1;
@@ -536,10 +613,7 @@ static void panel_input(void) {
     next_step = now + 15000u / mem.tempo;
   }
   plat_unlock(f);
-  plat_leds(btn | (syn.edit ? 1u << B_EDIT : 0) |
-                (recording ? 1u << B_REC : 0) | (playing ? 1u << B_PLAY : 0) |
-                (arp ? 1u << B_ARP : 0),
-            keys | (syn.edit ? ((btn&(1u<<B_SEL)) ? (1u<<10) : 4095u) : 0));
+  panel_lights(btn,keys);
 }
 void app_input_only(void) { panel_input(); }
 void app_ui_init(void) {
@@ -580,9 +654,14 @@ void app_frame(void) {
   }
   feedback_poll();
   int full=dirty_screen;dirty_screen=0;
-  if(!syn.edit && syn.page==1){if(full)master_grid();}
-  else {if(full || (motion.pending && plat_ms()-motion.last>=16))grid_render(full);
-  if(!full){feedback_blit();grid_values(0);mapped_readout(0);}}
+  if(!syn.edit && syn.page==1){
+    if(full || (fx_view.pending && !audio_stats.open && plat_ms()-fx_view.last>=16))
+      master_grid(full);
+  }else {
+    fx_view.ready=0;
+    if(full || (motion.pending && plat_ms()-motion.last>=16))grid_render(full);
+    if(!full){feedback_blit();grid_values(0);mapped_readout(0);}
+  }
   if(audio_stats.open && !help.map)stats_footer(full);
 }
 #ifdef PLAT_HOST

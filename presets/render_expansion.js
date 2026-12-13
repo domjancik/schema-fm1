@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const firmware = new WebAssembly.Module(fs.readFileSync('work/schema.wasm'));
 const folder = 'outputs/FM1-Preset-Set';
-const files = fs.readdirSync(folder).filter(name => /^(01[4-9]|02[01])-.*\.json$/.test(name)).sort();
-assert.equal(files.length, 8);
+const files = fs.readdirSync(folder).filter(name => /^(01[4-9]|02[0-6])-.*\.json$/.test(name)).sort();
+assert.equal(files.length, 13);
 function boot() {
   const e = new WebAssembly.Instance(firmware, {wasi_snapshot_preview1:new Proxy({}, {get:()=>()=>0})}).exports;
   e._initialize(); e.web_boot(); e.web_master(4096);
@@ -72,8 +72,12 @@ for(let i=0;i<bank.web_nobj();i++){
   if(len>0)store[i]=Array.from(new Uint8Array(bank.memory.buffer,bank.web_store(i),len));
 }
 fs.writeFileSync('work/preset-demo-store.json',JSON.stringify(store));
+function saveAudio(chunks,file){
 const pcm=Buffer.concat(chunks),h=Buffer.alloc(44);
 h.write('RIFF');h.writeUInt32LE(36+pcm.length,4);h.write('WAVEfmt ',8);h.writeUInt32LE(16,16);
 h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(44100,24);h.writeUInt32LE(88200,28);
 h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(pcm.length,40);
-fs.writeFileSync('outputs/FM1-Presets-14-21.wav',Buffer.concat([h,pcm]));
+fs.writeFileSync(file,Buffer.concat([h,pcm]));
+}
+saveAudio(chunks.slice(0,8),'outputs/FM1-Presets-14-21.wav');
+saveAudio(chunks.slice(8),'outputs/FM1-Presets-22-26.wav');

@@ -14,6 +14,17 @@ with sync_playwright() as pw:
         frame = panel.locator("body").element_handle().owner_frame()
         page.locator(".hero-instrument").scroll_into_view_if_needed()
         assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
+        # The header builds the SVG while hidden. All key lights must still
+        # be inside their own keycaps when the iframe becomes visible.
+        assert frame.evaluate("""() => {
+          const keys = [...document.querySelectorAll('[data-note]')];
+          return keys.length === 27 && keys.every(key => {
+            const face = key.querySelector('.keyface').getBBox();
+            const led = key.querySelector('.key-led').getBBox();
+            return led.height > 0 && led.y > face.y && led.y+led.height < face.y+face.height
+              && Math.abs(led.x+led.width/2-face.x-face.width/2) < .1;
+          });
+        }""")
         if motion == "reduce":
             assert frame.evaluate("paused && demoFrame===0")
             panel.get_by_role("button", name="Play demo", exact=True).click()
