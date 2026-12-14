@@ -11,13 +11,13 @@ EXPORT int schema_intro(int t){
  if(t>=BRAND_END)return 0;
  if(t<BRAND_JOIN)brand_intro(t);
  else {
-  brand_radius=1+170*brand_ease(t-BRAND_JOIN,BRAND_END-BRAND_JOIN)/256;
+  brand_clear=brand_count(t);
   for(int top=0;top<240;top+=120){
    cv_begin(240,120,BRAND_BG);
    memcpy(cv_px,fb+240*top,240*120*sizeof(uint16_t));
    brand_grid_blit(top);
   }
-  brand_radius=0;
+  brand_clear=0;
  }
  return 1;
 }

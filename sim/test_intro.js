@@ -12,12 +12,19 @@ function render(t){
  return frame.slice();
 }
 assert.deepEqual(render(0),new Uint16Array(e.memory.buffer,e.schema_splash_pixels(),57600));
-const pattern=render(610),wipe=render(810);
+const pattern=render(610);
 assert.notDeepEqual(pattern,grid);
-for(let y=0;y<240;y++)for(let x=0;x<240;x++){
- const i=y*240+x,d=Math.hypot(x-120,y-120);
- if(d<80)assert.equal(wipe[i],grid[i]);
- if(d>90)assert.equal(wipe[i],pattern[i]);
+const order=[4,1,5,7,3,0,2,8,6];
+for(let step=0;step<order.length;step++){
+ const frame=render(620+Math.ceil(step*380/8));
+ for(let tile=0;tile<9;tile++){
+  const source=order.indexOf(tile)<=step?grid:pattern;
+  // The outer strokes are shared. Compare the interior of every S.
+  for(let y=12;y<68;y++){
+   const start=(80*Math.floor(tile/3)+y)*240+80*(tile%3)+6;
+   assert.deepEqual(frame.subarray(start,start+68),source.subarray(start,start+68));
+  }
+ }
 }
 assert.deepEqual(render(1000),grid);
-console.log('PASS: title, interlocking pattern, center wipe, patch restored');
+console.log('PASS: title, interlocking pattern, nine center-first reveals, patch restored');

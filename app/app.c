@@ -669,9 +669,9 @@ void app_frame(void) {
       if(now-last<16)return;
       last=now;
       if(t<BRAND_JOIN){brand_intro(t);return;}
-      brand_radius=1+170*brand_ease(t-BRAND_JOIN,BRAND_END-BRAND_JOIN)/256;
+      brand_clear=brand_count(t);
       grid_render(1);
-      brand_radius=0;
+      brand_clear=0;
       return;
     }
     boot_pending=0;
