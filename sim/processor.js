@@ -25,6 +25,7 @@ class Firmware extends AudioWorkletProcessor {
     this.pending=[]; this.wait=0;this.frames=0;this.peak=0;
     this.writes=e.web_store_writes();
     this.port.onmessage=({data})=>{
+      if(data[0]==='midi'){e.web_midi_in(0,data[1]);return}
       if(data[0]==='stop'){
         this.pending.length=0;e.schema_stop();this.wait=2;
       }else this.pending.push(data);
@@ -50,6 +51,14 @@ class Firmware extends AudioWorkletProcessor {
     }
     e.web_render(n);
     const buf=e.memory.buffer;
+    // Forward realtime bytes on the audio callback, independent of LCD frames.
+    if(e.web_out_n()){
+      for(const pkt of new Uint32Array(buf,e.web_out_pkts(),e.web_out_n())){
+        const rt=(pkt>>>8)&255;
+        if(rt===248 || rt===250 || rt===252)this.port.postMessage({rt});
+      }
+      e.web_out_clear();
+    }
     const samples=new Float32Array(buf,e.web_out_l(),n);
     out[0].set(samples);out[1].set(new Float32Array(buf,e.web_out_r(),n));
     for(const value of samples)this.peak=Math.max(this.peak,Math.abs(value));

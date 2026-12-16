@@ -58,7 +58,63 @@ function panelLights(b,k,dim,mid){
  P.lights(b,k,0,dim&~mid);
  P.keys.forEach(({g},i)=>g.classList.toggle('mid',!!(mid&(1<<i))));
 }
+// Opt-in Web MIDI is independent of the patch manager's SysEx connection.
+let midiAccess, midiInput, clockOutput, sendingClock=false;
+function sendClock(rt){
+ if(!clockOutput || (rt!==250 && !sendingClock))return;
+ try{
+  clockOutput.send([rt]);
+  sendingClock=rt!==252;
+ }catch{
+  clockOutput=null;sendingClock=false;
+  $('midi-info').textContent='Clock destination unavailable. Choose another output.';
+ }
+}
+function selectMidi(){
+ const input=midiAccess.inputs.get($('midi-in').value);
+ const out=midiAccess.outputs.get($('midi-out').value);
+ if(input!==midiInput){
+  if(midiInput){midiInput.removeEventListener('midimessage',readMidi);stop()}
+  midiInput=input;
+  if(input)input.addEventListener('midimessage',readMidi);
+ }
+ if(out!==clockOutput){sendClock(252);clockOutput=out}
+ $('midi-info').textContent=out?'Set Clock out to USB on the MIDI screen. Press PLAY to start a new clock.':'Choose a clock destination to sync an external instrument.';
+}
+function readMidi({data}){
+ const [st,x=0,y=0]=data;
+ if(st<128 || (st>=240 && ![242,248,250,251,252].includes(st)))return;
+ const cin=st===242?3:st>=248?15:st>>4;
+ send('midi',cin|(st<<8)|(x<<16)|(y<<24));
+}
+function refreshMidi(){
+ for(const [id,ports] of [['midi-in',midiAccess.inputs],['midi-out',midiAccess.outputs]]){
+  const el=$(id),prior=el.value;
+  el.replaceChildren(new Option('Off',''));
+  for(const port of ports.values())if(port.state!=='disconnected')el.add(new Option(port.name||port.id,port.id));
+  el.value=prior;if(el.selectedIndex<0)el.selectedIndex=0;
+  el.disabled=false;el.onchange=selectMidi;
+ }
+ selectMidi();
+}
+$('midi-enable').onclick=async()=>{
+ if(midiAccess){
+  midiAccess.onstatechange=null;
+  $('midi-in').value=$('midi-out').value='';selectMidi();midiAccess=null;
+  $('midi-in').disabled=$('midi-out').disabled=true;
+  $('midi-enable').textContent='Connect MIDI';$('midi-info').textContent='Disconnected.';return;
+ }
+ try{
+  if(!navigator.requestMIDIAccess)throw Error('Use Chrome or Edge for Web MIDI.');
+  start();
+  midiAccess=await navigator.requestMIDIAccess({sysex:false});
+  refreshMidi();midiAccess.onstatechange=refreshMidi;
+  $('midi-enable').textContent='Disconnect MIDI';
+ }catch(err){$('midi-info').textContent=err.message}
+};
+addEventListener('pagehide',()=>sendClock(252));
 function frame({data:m}){
+ if(m.rt){sendClock(m.rt);return}
  if(m.patch){patchReply(m.patch,false);return}
  if(m.ready){live=true;for(const item of queue)node.port.postMessage(item);queue=[];status(gridDemo?'Example patch · Changes stay in this session.':'Audio on · Escape stops all notes. SAVE keeps your patch in this browser.');return}
  if(m.fb)draw(m.fb);
@@ -199,7 +255,7 @@ for(const k of Object.values(P.knobs)){
  g.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();turn(k,(['ArrowUp','ArrowRight'].includes(e.key)?1:-1)*(e.shiftKey?5:1))}}
 }
 addEventListener('keydown',e=>{
- if(e.target.closest?.('#patch-manager'))return;
+ if(e.target.closest?.('#patch-manager, #midi-ports') && e.key!=='Escape')return;
  if(e.key==='Escape'){stop();$('lcd').classList.remove('big');return}
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog').open)return;
  const k=letters.indexOf(e.key.toLowerCase());
@@ -301,10 +357,15 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
   $('library-slot').value=patch?String(patch.slot):'';
   if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' '+macroGuide(patch);$('progress').textContent='SLOT '+patch.slot;}
  }
+ if(!edit && s[11]===3){
+  $('progress').textContent='MIDI';
+  guide[0]='Choose who sets the tempo';
+  guide[1]='KNOB1 selects the note input and KNOB2 the channel. KNOB3 chooses a clock source. KNOB4 sends clock and switches to internal tempo. SEL returns to the pattern. SAVE remembers these settings.';
+ }
  if(!edit && s[11]===2){
   $('progress').textContent='SEQUENCER';
   guide[0]=s[17]?'Enter one note per step':s[16]?'Shape the sound as it loops':'Record a loop';
-  guide[1]=s[17]?'Play up to 16 notes. Press REC to finish or PLAY to loop immediately.':'KNOB1 sets tempo. KNOB2 selects a pattern. REC replaces it. PLAY starts or stops the loop. EDIT and HOME keep it playing. SAVE stores the patterns and tempo.';
+  guide[1]=s[17]?'Play up to 16 notes. Press REC to finish or PLAY to loop immediately.':'KNOB1 sets tempo. KNOB2 selects a pattern. REC replaces it. PLAY starts or stops the loop. EDIT and HOME keep it playing. SEL opens MIDI settings. SAVE stores the patterns and tempo.';
  }
  if(picker>=0){
   $('progress').textContent='PREVIEW';

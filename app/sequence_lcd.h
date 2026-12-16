@@ -45,18 +45,50 @@ static void sequence_render(int full){
   cv_blit(0,28);
   cv_begin(240,68,GRID_BG);
   cv_rect(0,0,240,1,RGB(48,64,61));
-  cv_text(7,5,&FONT_XS,external_sync?"MIDI CLOCK":"K1  TEMPO",GRID_MUTED);
-  cv_text(134,5,&FONT_XS,"K2  PATTERN",GRID_MUTED);
-  if(external_sync && !clock_tempo)cv_text(7,21,&FONT_B,"...",C_WHITE);
+  cv_text(7,5,&FONT_XS,follows_midi()?"MIDI CLOCK":"K1  TEMPO",GRID_MUTED);
+  cv_text(100,5,&FONT_XS,"K2  PATTERN",GRID_MUTED);
+  cv_text(180,5,&FONT_XS,"SEL  MIDI",GRID_MINT);
+  cv_text(180,24,&FONT_XS,external_sync?midi_ports[clock_port+1]:follows_midi()?"WAIT":routes.out?"SEND":"INT",C_WHITE);
+  if(follows_midi() && !clock_tempo)cv_text(7,21,&FONT_B,"---",C_WHITE);
   else grid_fig(7,21,external_sync?clock_tempo:mem.tempo,&FONT_B,GRID_MINT);
   cv_text(41,24,&FONT_XS,"BPM",C_WHITE);
-  grid_fig(134,21,mem.seq+1,&FONT_B,GRID_MINT);
-  cv_text(159,24,&FONT_XS,recording?"LOCKED":"/ 16",GRID_MUTED);
-  cv_text(7,47,&FONT_XS,syn.failed?"SAVE FAILED":recording?"Play notes   REC ends   PLAY loops":playing?"EDIT sound    PLAY stop    SAVE":CURRENT_LENGTH?"PLAY loop    REC replace    SAVE":"REC to start    One key per step",C_WHITE);
+  grid_fig(100,21,mem.seq+1,&FONT_B,GRID_MINT);
+  cv_text(122,24,&FONT_XS,recording?"LOCKED":"/ 16",GRID_MUTED);
+  cv_text(7,47,&FONT_XS,syn.failed?"SAVE FAILED":recording?"Play notes   REC ends   PLAY loops":playing?(CURRENT_LENGTH?"EDIT sound    PLAY stop    SAVE":"Clock only     PLAY stop"):CURRENT_LENGTH?"PLAY loop    REC replace    SAVE":"REC to start    One key per step",C_WHITE);
   cv_blit(0,172);
  }else if(head!=previous && !audio_stats.open){
   if(previous>=0)sequence_cell(previous,head,0);
   if(head>=0)sequence_cell(head,head,0);
  }
  previous=head;
+}
+static void midi_render(void){
+ cv_begin(240,28,GRID_BG);
+ cv_rect(7,8,3,12,GRID_MINT);
+ cv_text(15,5,&FONT_B,"MIDI",C_WHITE);
+ cv_text(69,6,&FONT_XS,playing?"PLAY":arp?"ARP":recording?"REC":"",GRID_MINT);
+ cv_text(151,6,&FONT_XS,"SEL   Sequence",GRID_MUTED);
+ cv_blit(0,0);
+ cv_begin(240,144,GRID_BG);
+ static const char *const title[]={"Input port","Channel","Clock in","Clock out"};
+ const char *choice[]={midi_ports[routes.input],"Omni",clock_sources[routes.source],clock_outputs[routes.out]};
+ for(int i=0;i<4;i++){
+  int y=i*36;
+  cv_rect(6,y,228,33,i<2?grid_fill[0]:grid_fill[2]);
+  cv_text(13,y+9,&FONT_XS,"K",GRID_MUTED);grid_fig(21,y+9,i+1,&FONT_XS,GRID_MUTED);
+  cv_text(42,y+7,&FONT_B,title[i],C_WHITE);
+  if(i==1 && routes.channel)grid_fig(141,y+7,routes.channel,&FONT_B,GRID_MINT);
+  else cv_text(141,y+7,&FONT_B,choice[i],GRID_MINT);
+ }
+ cv_blit(0,28);
+ cv_begin(240,68,GRID_BG);
+ cv_text(8,6,&FONT_XS,external_sync?"Following":follows_midi()?"Waiting for":routes.out?"Send clock":"Internal",GRID_MUTED);
+ if(external_sync || follows_midi())cv_text(80,6,&FONT_XS,external_sync?midi_ports[clock_port+1]:clock_sources[routes.source],GRID_MINT);
+ if(!follows_midi() || clock_tempo){
+  grid_fig(161,5,follows_midi()?clock_tempo:mem.tempo,&FONT_B,C_WHITE);
+  cv_text(196,7,&FONT_XS,"BPM",GRID_MUTED);
+ }
+ cv_text(8,26,&FONT_XS,routes.out?"PLAY sends Start, clock and Stop":routes.source==CLOCK_AUTO?"Auto follows the first clock":follows_midi()?"Start from the external device":"External clock ignored",C_WHITE);
+ cv_text(8,47,&FONT_XS,syn.failed?"SAVE FAILED":"SAVE settings    HOME sound",GRID_MINT);
+ cv_blit(0,172);
 }

@@ -37,6 +37,8 @@ To share a signal across several parameters, put it in a layer. [Folded Brass](P
 
 Press **SEQ** and choose an empty pattern with **KNOB2**. Press **REC**, play a few notes, then press **PLAY**. Each note takes one sixteenth. Turn **KNOB1** to set the tempo. Press **EDIT** and try moving a filter while the phrase repeats. **HOME** brings back the full keyboard. Press **PLAY** there to stop.
 
+To play from a MIDI keyboard or sync a drum machine, press **SEQ**, then **SEL**. Choose which port and channel play the synth, then decide which instrument sets the tempo. [MIDI input and clock](outputs/Guide.md#midi-input-and-clock)
+
 ## Delay on one sound or the whole mix
 
 A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) processes the full mix. Switching presets leaves the master effects running, so the delay can finish repeating notes from the previous preset.

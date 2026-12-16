@@ -77,17 +77,30 @@ dialog{width:min(640px,90vw);max-height:80vh;border:1px solid #aaa;border-radius
 @media(max-width:920px){main{grid-template-columns:1fr}aside{border:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:25px}.help{margin:0;padding:0;border:0}.simtype{display:none}.meta{font-size:10px;letter-spacing:0;margin-left:0;padding-left:7px}}
 @media(max-width:570px){header{height:67px}.logo{font-size:21px;gap:6px}.logo img{width:23px;height:23px}.logo{flex-wrap:wrap;max-width:170px;line-height:1}.logo .meta{flex-basis:100%;margin-left:29px;padding:0;border:0}#meter,.badge{display:none}#panic{padding:6px;font-size:12px}#sound{min-width:0;font-size:12px;padding:10px}.row{gap:6px}main{padding-top:22px;gap:22px}h1{font-size:24px}#routing{font-size:12px;padding:10px}aside{grid-template-columns:1fr}.bar{gap:13px;font-size:12px}.device{margin:19px 0 27px}footer{font-size:9px}.help{border-top:1px solid #34443e;padding-top:16px}}
 @@PM_CSS@@
+#midi-ports{margin:10px 0 0;font-size:14px}
+#midi-ports .ports{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:10px 0}
+#midi-ports label{display:grid;gap:5px;max-width:100%;color:#b9cac4}
+#midi-ports select{width:180px;max-width:100%;padding:7px;border:1px solid #3c5750;border-radius:6px;color:#e6f5ef;background:#142421}
+#midi-ports p{line-height:1.5;color:#b9cac4}
 </style></head>
 <body data-edit="0"><header><div class="logo"><img width="36" height="36" alt="" src="data:image/png;base64,@@LOGO@@">Schéma Sound-1<span class="meta"><span class="simtype">Instrument simulator · </span>v@@VERSION@@</span></div>
 <div class="row"><div id="meter" aria-label="Audio level"></div><a href="#patches" id="pm-link">Patches</a><button id="panic" title="Release all notes and stop playback (Escape)">All notes off</button><button id="sound">Enable audio</button></div></header>
 <main><section><div class="row"><div class="row"><h1>M-VAVE FM-1</h1><span class="badge" id="mode">Play mode</span></div><button id="routing">Edit routing</button></div>
 <div class="device"><svg id="panel" viewBox="0 0 1000 640" aria-label="FM-1 front panel"></svg><canvas id="lcd" width="240" height="240" title="Enlarge display" tabindex="0"></canvas></div>
 <div class="bar"><span><kbd>A</kbd> – <kbd>K</kbd> Play keys</span><span>↕ Drag or scroll knobs</span><span>Click display to zoom</span></div>
-<p id="status" role="status">Press a key to start audio. Drag a knob up to increase its value.</p></section>
+<p id="status" role="status">Press a key to start audio. Drag a knob up to increase its value.</p>
+<details id="midi-ports"><summary>MIDI input &amp; clock</summary>
+<p>Press SEQ, then SEL on the synth to set the input channel and clock direction. Browser ports use the synth’s USB settings.</p>
+<div class="ports"><button id="midi-enable">Connect MIDI</button>
+<label>MIDI input<select id="midi-in" disabled><option value="">Off</option></select></label>
+<label>Clock output<select id="midi-out" disabled><option value="">Off</option></select></label></div>
+<p id="midi-info" role="status">For clock out, choose a destination and turn KNOB4 to USB before pressing PLAY.</p>
+</details></section>
 <aside><div><div class="row"><h2>Stack monitor</h2><span id="count" class="num"></span></div>
 <canvas id="native" width="240" height="240" aria-label="Live FM-1 display, click a card to select it"></canvas><div class="hint" style="text-align:center">240 × 240 &nbsp; / &nbsp; LIVE LCD</div><div id="tree"></div></div>
 <div class="help"><div class="row"><span class="eyebrow">Try a layer</span><span class="num" id="progress"></span></div><h3 id="step"></h3><p id="instruction"></p>
 <details><summary>Control reference</summary>
+<p><b>MIDI</b> · In play mode press SEQ, then SEL. KNOB1 picks the note input, KNOB2 the channel and KNOB3 the clock source. KNOB4 sends clock from the internal tempo. SAVE remembers the settings.</p>
 <p><b>Play</b> · PRESETS changes patches. ALGORITHM chooses an FM routing. SELECT switches macro banks. KNOB1–4 adjust macros. MASTER controls volume.</p>
 <p><b>Move</b> · In routing mode REC selects the input at the current seam, PLAY selects its parent, and ARP / SEQ select adjacent siblings. Click a card on the stack monitor to select it directly.</p><p><b>Layers</b> · In EDIT, hold SEL and press SEQ to create a stack below the current one. SEL + SELECT switches between stacks and MIX. On MIX, K1 selects a layer and K2 sets its audible level. In a lower stack, add Above as the second input of Drive. Offset 0 reads the nearest upper stack before its mix level. SEL + Delete removes the selected layer and Undo restores it.</p><p><b>Route</b> · Press EDIT or tap [ to open routing. Turn SELECT clockwise to follow inputs from left to right, finishing each branch before its parent. At the output it wraps to the first source. Counterclockwise retraces the path. Press Insert, Input or Exchange to preview a block in the grid. SELECT scrolls through compatible blocks. ALGORITHM jumps between Create, Modify and Combine. KNOB1 jumps between groups, including Tone, Modulation and Space under Modify. Play the right keys to audition. Press the same command again to apply, or EDIT to cancel. For a quick edit, turn ALGORITHM before pressing the command. KNOB1 selects a property, KNOB2 adjusts it and KNOB3 moves the amber caret. In a gap, Input adds a sibling. Under a branch, Input or Insert adds a block between that branch and its parent. Choose a gap for Move or Recall. Insert, Input, Exchange and Map glow more strongly than supporting commands. The brightest key shows a press, a marked branch or the command to confirm.</p>
 <p><b>Timing</b> · In Modify, choose Timing with KNOB1. Lag delays a control value. Wait starts the input branch later. Sync follows the tempo set on SEQ or incoming MIDI clock. Glide slides the pitch of its input from the previous note. Amount sets how much of the interval to slide. Glide requires Schéma 0.13 or later.</p>

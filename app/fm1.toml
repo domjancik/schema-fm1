@@ -3,6 +3,7 @@ title = "Schéma Sound-1"
 id_prefix = "FM-1_84"
 usb_manufacturer = "Schema"
 usb_product = "Schema FM-1"
+midi_stamp = true
 ble = true
 ble_stack = "own"
 o2 = ["dsp.c"]
