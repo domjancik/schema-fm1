@@ -53,3 +53,16 @@ assert.deepEqual(migrated.slice(22+18+1,22+22),[11,10,90]);
 legacy[7]=1;assert.notEqual(req(3,0,legacy)[0],0);
 assert.deepEqual(req(1)[1],migrated);
 console.log('PASS: USB converts fixed Drive into Osc.Level attachment and rejects dynamic fields atomically');
+e.schema_grid_demo(8);
+const seven=req(1)[1];
+assert.equal(seven[9*22+7],26);
+assert.equal(req(4,99,seven)[0],0);
+assert.deepEqual(req(2,99)[1],seven);
+assert.equal(req(3,99,seven)[0],0);
+assert.deepEqual(req(1)[1],seven);
+for(const [field,badValue] of [[5,99],[7,25],[2,97],[7,125]]){
+ const broken=seven.slice();broken[9*22+field]=badValue;
+ assert.notEqual(req(3,99,broken)[0],0);
+ assert.deepEqual(req(1)[1],seven);
+}
+console.log('PASS: USB pitch and relative mappings round-trip, malformed encodings rejected');

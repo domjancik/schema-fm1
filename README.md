@@ -29,6 +29,12 @@ In [Orbit PWM](https://schema-sound-1.vercel.app/Schema-FM1-Orbit.html), press *
 
 To share a signal across several parameters, put it in a layer. [Folded Brass](PRESETS.md#folded-brass) uses a silent layer to open a filter and narrow a pulse wave with the same envelope. Each key starts its own copy of that gesture.
 
+## Seven saws, one knob
+
+[Play Seven Saws](https://schema-sound-1.vercel.app/Schema-FM1.html#supersaw). Press **HOME** for the full keyboard and hold a note. Turn **KNOB1** down to unison, then slowly raise it. Six saws drift apart while the seventh holds the center pitch. Press **EDIT** to see how each oscillator maps the same macro to a different interval.
+
+On **Tune**, turn **KNOB2** for semitones or hold **SEL** as you turn for cents. **KNOB3** and **KNOB4** set the two ends of a modulation range. A relative mapping keeps your tuning and adds movement around it.
+
 ## One key, three notes
 
 [Play Ripple Triad in your browser](https://schema-sound-1.vercel.app/Schema-FM1-Ripple.html). One key plays a root, a fifth and an octave in quick succession. Drag the fifth and octave past each other to change their order. **Lag** reads earlier points on the same envelope. **Wait** starts a whole branch later, including its own oscillator and envelope. [Explore all five timing patches](PRESETS.md#timing-presets).

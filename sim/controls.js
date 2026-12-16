@@ -32,7 +32,7 @@ function preview(){
    }
  }
  e.web_master(master);e.web_boot();for(let i=0;i<30;i++)e.web_render(1024);
- if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
+ if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
  panelLights(e.web_lit_buttons(),e.web_lit_keys(),e.web_dim_keys(),e.schema_mid_keys());
  if(gridDemo===9)showTaps([0,1,2].map(i=>e.schema_ripple(i,-1)));
  const readyFrame=new Uint16Array(e.memory.buffer,e.web_fb(),57600).slice();
@@ -303,11 +303,12 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  if(n.inputs.length>1)content+='</div><div class="link"></div>';
  const f=id===sel&&edit?field:0,prop=fields[k].split(' ')[f]||'';
  let attached='';
- for(let f=0;f<4;f++){let lane=n.p[f*4+1],src=lane-9;if(lane&&lane<=8)attached+='<small>'+fields[k].split(' ')[f]+' ← Macro '+lane+'</small>';if(src>=0){
+ for(let f=0;f<4;f++){let lane=n.p[f*4+1]%25,src=lane-9;if(lane&&lane<=8)attached+='<small>'+fields[k].split(' ')[f]+' ← Macro '+lane+'</small>';if(src>=0){
    const fieldName=fields[k].split(' ')[f];attached+='<small>'+fieldName+' ← '+names[nodes[src].kind]+'</small>';
    branch(src,indent+1,fieldName+' driver · ');
  }}
- const desc=edit&&id===sel&&prop?prop+'  '+(n.p[f*4+1]?'<span data-live-value>'+liveText+'</span>':option||n.p[f*4])+(n.p[f*4+1]>=9?' · driven':n.p[f*4+1]?' · M'+n.p[f*4+1]:''):['Create','Modify','Combine'][group];
+ const lane=n.p[f*4+1]%25,mode=n.p[f*4+1]>=25?' · relative':'';
+ const desc=edit&&id===sel&&prop?prop+'  '+(lane?'<span data-live-value>'+liveText+'</span>':option||(k===2&&f===0?liveText:n.p[f*4]))+(lane>=9?' · driven':lane?' · M'+lane:'')+mode:['Create','Modify','Combine'][group];
  content+='<div style="margin-left:'+Math.min(indent*16,50)+'px"><div class="block '+(edit&&id===sel?'sel':'')+'"><span class="symbol '+['','modify','combine'][group]+'"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+icons[group]+'"/></svg></span><div><strong>'+slot+names[k]+'</strong><small>'+desc+'</small>'+attached+'</div><span class="num">'+(s[5]===id+1?'MARK ':'')+'#'+id+'</span></div><div class="link"></div></div>'
  }
  branch(s[14]);tree.innerHTML=content+'<div class="output"><svg width="19" height="17" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5H5L10 1V15L5 11H1Z M13 4Q17 8 13 12 M16 1Q22 8 16 15"/></svg>Audio output</div>';
@@ -346,7 +347,7 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  if(gridDemo===7 && s[11]===1){guide[1]+=' The example starts with Long Delay near 500 ms. In play mode, press SEQ and turn KNOB1 to set global tempo.';}
  if(gridDemo===10){guide[0]='Glide on one branch';guide[1]='Alternate K and P. The sine jumps to each note while the saw slides into tune. KNOB2 sets glide time. Turn KNOB1 to select Sync or Amount.';$('progress').textContent='GLIDE';}
  if(gridDemo===8){guide[0]='Orbit PWM · Osc Width';guide[1]='Hold K or a right-hand key. Watch Width on the oscillator card and the LIVE readout below. The amber tick marks the saved Width. The selected voice’s LFO moves the mint fill between 16 and 78.';$('progress').textContent='PRESET 11';}
- if(gridDemo===5){guide[0]='Two drivers on one pulse oscillator';guide[1]='Hold K to play. Choose Width or Level with KNOB1. Press Map to open the attached stack. Hold Map to choose a macro or driver stack for the selected property, even inside a driver. In L2, turn SELECT left from Driver stack to Layer Above. Map connects it and opens L1. SEL + PLAY goes up one driver level. Change LFO Rate with KNOB2. On the owning property, SEL + KNOB3 and KNOB4 set the range.';$('progress').textContent='PROPERTY DRIVERS';}
+ if(gridDemo===5){guide[0]='Two drivers on one pulse oscillator';guide[1]='Hold K to play. Choose Width or Level with KNOB1. Press Map to open the attached stack. Hold Map to choose a macro or driver stack for the selected property, even inside a driver. In L2, turn SELECT left from Driver stack to Layer Above. Map connects it and opens L1. SEL + PLAY goes up one driver level. Change LFO Rate with KNOB2. On the owning property, KNOB3 and KNOB4 set the range.';$('progress').textContent='PROPERTY DRIVERS';}
  if(!edit && s[11]===1){guide[0]='Edit the master chain';guide[1]='Select an effect on the grid or turn SELECT. Its dry and processed branches meet at Mix. ENV inserts after it, LFO deletes it, and KNOB4 moves it. KNOB1 sets mix, KNOB2 changes effect, and KNOB3 shapes it. Press PLAY to run a recorded sequence and turn PRESET to change the instrument. GLO shows resource ceilings.';$('progress').textContent='MASTER FX';}
  if(gridDemo===6){guide[0]='Audition an effect';guide[1]='Play K or a right-hand key. Select the output effect and use the buttons below to exchange it. KNOB1 selects a parameter and KNOB2 adjusts it. Set Mix to zero to hear the dry signal.';$('progress').textContent='EFFECTS';}
  if(gridDemo===3){guide[0]='Follow the Osc branch';guide[1]='Start with Move left. Watch Osc cross FM6 and dock at the first input on Add. Delete removes Osc and selects Add. Add input puts Osc back. Each button presses the matching panel key.';$('progress').textContent='BRANCH EDITS';}
@@ -356,6 +357,15 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
   const patch=presetLibrary.entries.find(entry=>entry.slot===s[8]+1);
   $('library-slot').value=patch?String(patch.slot):'';
   if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' '+macroGuide(patch);$('progress').textContent='SLOT '+patch.slot;}
+ }
+ if(gridDemo===11){
+  $('progress').textContent='SEVEN SAWS';
+  guide[0]=edit?'Detune a single saw':'Spread the voices';
+  guide[1]=edit?'Hold K to play. Hold ] (SEL) and turn KNOB2 for cents. KNOB3 and KNOB4 set the range of Macro 1. Press Map to see Relative and the pitch grid. HOME opens the four macros.':'Hold a note. Turn KNOB1 down to unison, then slowly bring the six outer saws apart. KNOB2 opens the filter. KNOB3 and KNOB4 set attack and release.';
+ }
+ if(edit && mapChoice>=0){
+  guide[0]='Map '+fields[selected.kind].split(' ')[field];
+  guide[1]='SELECT chooses the source. KNOB1 switches between absolute values and relative offsets. '+(selected.kind===2 && !field?'KNOB2 selects continuous, semitone or octave steps. Hold SEL to set cents. ':'')+'KNOB3 sets From and KNOB4 sets To. Map applies. EDIT cancels.';
  }
  if(!edit && s[11]===3){
   $('progress').textContent='MIDI';
@@ -376,7 +386,7 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  
  previousSelection=s[1];
  if(picker>=0)status(actions[picker]+' to apply   ·   EDIT to cancel');
- else if(edit)status(s[6]?'Edit refused. Check input capacity or choose a compatible block.':'Selected '+names[selected.kind]+' #'+sel+'   ·   ALGORITHM → '+names[choice]+ (s[4]>=5?'   ·   Insert under '+names[nodes[selected.inputs[s[4]-5]].kind]+' (input '+(s[4]-4)+')':selected.inputs.length?'   ·   K3 chooses a branch or gap':''),!!s[6]);
+ else if(edit)status(s[6]?'Edit refused. Check input capacity or choose a compatible block.':'Selected '+names[selected.kind]+' #'+sel+'   ·   ALGORITHM selects insertion point'+ (s[4]>=5?'   ·   Insert under '+names[nodes[selected.inputs[s[4]-5]].kind]+' (input '+(s[4]-4)+')':selected.inputs.length?'   ·   K3 / K4 mapping range':''),!!s[6]);
  else if(live)status('Preset '+(s[8]+1)+'   ·   Algorithm '+(s[9]+1)+'   ·   Octave '+(s[12]-4)+'   ·   '+(s[13]?'Mono':'Poly')+(s[15]?'   ·   ARP':'')+(s[16]?'   ·   Playing':'')+(s[17]?'   ·   Recording':''))
 }
 if(gridDemo){document.querySelector('footer span').textContent='Example patch   /   Session only   /   No device connection';}
@@ -392,9 +402,7 @@ if(gridDemo===6){
  for(let kind=14;kind<=21;kind++){
   const button=document.createElement('button');button.textContent=names[kind];
   button.onclick=()=>{if(!snap[0]||snap[1]!==0)return;
-   if(kind===snap[2]&&kind===snap[18])return;
-   if(kind===snap[2])send('turn',1,-1);
-   send('turn',1,kind===snap[2]?1:kind-snap[2]-(snap[2]<11?1:0));hold('exchange-effect','keys',1<<2);release('exchange-effect');};
+   send('auditionFX',kind);};
   bar.append(button);
  }$('instruction').after(bar);
 }

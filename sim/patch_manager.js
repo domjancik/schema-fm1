@@ -66,10 +66,16 @@ function pmValidate(a){
  const seen=new Set(),cap=[0,1,0,0,0,0,1,1,1,4,4,2,4,0,1,1,1,1,1,1,1,1,1,1,1];let buffered=0,lags=0;
  function walk(i){let k=a[i*22],n=a[i*22+1];
  if(i>15||seen.has(i)||!k||k>24||(k===22&&++lags>4)||(k>=18&&k<=21&&++buffered>2)||(k===12&&(i!==a[352]||!n))||n>cap[k])throw Error('Invalid routing graph.');
- seen.add(i);for(let f=0;f<4;f++){let lane=a[i*22+7+4*f];if(lane>=9){
+ const base=i*22;
+ if(k===2 && a[base+5]>=96){
+  if(a[base+5]>98 || a[base+7]>=50 || [6,8,9].some((j,t)=>a[base+j]>99 || a[base+j]+100*a[base+2+t]>9600))throw Error('Invalid Tune range.');
+ }else if(k===2 && a[base+7]>=25)throw Error('Invalid Tune mapping.');
+ seen.add(i);for(let f=0;f<4;f++){let raw=a[base+7+4*f],lane=raw%25;
+ if(raw>124 || (raw&&!lane))throw Error('Invalid source.');
+ if(lane>=9){
  if(k===12||f>=(k===9?n:[0,4,4,4,4,3,1,4,3,0,0,3,0,1,3,3,3,3,3,3,3,3,4,4,3][k]))throw Error('Invalid property driver.');walk(lane-9);}}
 for(let j=0;j<n;j++)walk(a[i*22+2+j]);
- for(let j=0;j<16;j++)if(a[i*22+6+j]>(j%4===1?24:100))throw Error('Invalid parameter.');
+ for(let j=0;j<16;j++)if(a[i*22+6+j]>(j%4===1?124:100))throw Error('Invalid parameter.');
  }
  walk(a[352]);for(let i=0;i<16;i++)if(!seen.has(i)&&(a[22*i]||a[22*i+1]))throw Error('Invalid detached block.');
  if(a[361]>31||a.slice(353,361).some(v=>v>100))throw Error('Invalid macro or algorithm.');
@@ -104,7 +110,7 @@ function pmRoute(a,id){
  for(let j=0;j<a[id*22+1];j++)fork.append(pmRoute(a,a[id*22+2+j]));
  const card=pmEl('div',names[k],'pm-node '+(k<6||k===13?'':k<9||k>=14?'pm-mod':'pm-sum'));
  for(let j=0;j<4;j++){
-  const lane=a[id*22+7+4*j];if(!lane)continue;
+  const lane=a[id*22+7+4*j]%25;if(!lane)continue;
   const label=fields[k].split(' ')[j]||String(j+1);
   card.append(pmEl('small',label+' ← '+(lane<=8?'M'+lane:names[a[(lane-9)*22]])));
  }

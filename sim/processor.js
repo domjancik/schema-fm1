@@ -20,7 +20,7 @@ class Firmware extends AudioWorkletProcessor {
     if(options.processorOptions.orbit){
       new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(options.processorOptions.orbit);
       e.schema_orbit_demo();
-    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
+    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===11?8:options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
     this.ripple=options.processorOptions.demo===9;
     this.pending=[]; this.wait=0;this.frames=0;this.peak=0;
     this.writes=e.web_store_writes();
@@ -45,6 +45,7 @@ class Firmware extends AudioWorkletProcessor {
       if(kind==='buttons'){e.web_buttons(a);this.wait=3;}
       if(kind==='keys'){e.web_keys(a);this.wait=5;}
       if(kind==='turn'){e.web_enc(a,b);this.wait=3;}
+      if(kind==='auditionFX')e.schema_audition_fx(a);
       if(kind==='pick')e.schema_pick_card(a,b);
       if(kind==='ripple'&&this.ripple)e.schema_ripple(a,b);
       if(kind==='volume')e.web_master(a);

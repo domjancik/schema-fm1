@@ -11,7 +11,7 @@ int memcmp(const void*,const void*,unsigned);
 typedef struct {
  Graph graph;
  uint8_t macros[8],order[16],layer[16];int count,algo,ready;
- struct Coeff {float p[4],a,b,c,d,attack,decay,release,freq,ratio[6];int wave,transpose;} c[16];
+ struct Coeff {float p[4],a,b,c,d,attack,decay,release,freq,ratio[6];int wave;float transpose;} c[16];
 } RenderPlan;
 static RenderPlan plan;
 static float lanes[16][TILE],trace[BLOCK_MAX];
@@ -23,10 +23,10 @@ static void prepare(Synth*s){
   int id=stack[--sp];Node*n=&s->g.n[id];plan.order[plan.count++]=id;
   if(n->kind!=WAIT && n->kind!=GLIDE && !driven(n))for(int i=0;i<n->count;i++){plan.layer[n->in[i]]=n->kind==LAYERS?i:plan.layer[id];stack[sp++]=n->in[i];}
   struct Coeff*k=plan.c+id;
-  for(int j=0;j<4;j++)k->p[j]=param_value(s,n->p[j]);
+  for(int j=0;j<4;j++)k->p[j]=node_value(s,n,j);
   k->a=k->p[0]*.01f;k->b=k->p[1]*.01f;k->c=k->p[2]*.01f;k->d=k->p[3]*.01f;
   if(n->kind==ENV){k->attack=1/(1+44100*k->a*k->a);k->decay=1/(1+11025*k->b*k->b);k->release=1/(1+44100*k->d*k->d);}
-  if(n->kind==OSC||n->kind==LFO){k->wave=(int)((n->kind==OSC?k->b:k->d)*3+.5f);k->transpose=(int)(k->p[0]*.48f+.5f)-24;k->freq=(.05f+k->a*k->a*30)/44100;}
+  if(n->kind==OSC||n->kind==LFO){k->wave=(int)((n->kind==OSC?k->b:k->d)*3+.5f);k->transpose=(k->p[0]-CENTER_CT)*.01f;k->freq=(.05f+k->a*k->a*30)/44100;}
   if(n->kind==FILTER)k->freq=.004f+.7f*k->a*k->a;
   if(n->kind==FM)for(int j=0;j<6;j++)k->ratio[j]=(!j||((s->algorithm>>(j-1))&1))?1+j*.002f:1+(int)(k->b*7+.5f);
 
@@ -74,7 +74,7 @@ static void voice_block(Synth*s,Voice*v,int frames,float*out,int first){
     s->readout.capture=0;s->layer_index=0;v->age=age;continue;
    }
    case OSC:case LFO:{
-    int osc=n->kind==OSC;float inc=osc?tuning(v->note+k->transpose)*s->pitch:k->freq,ph=z->ph[0];
+    int osc=n->kind==OSC;float inc=osc?glide_tuning(v->note,k->transpose)*s->pitch:k->freq,ph=z->ph[0];
     float width=osc?k->c:.5f;
     for(int i=0;i<m;i++){
      ph+=inc;if(ph>=1)ph-=1;

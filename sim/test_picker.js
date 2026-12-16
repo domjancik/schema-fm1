@@ -28,5 +28,5 @@ for(let i=0;i<20;i++){options.add(kind());turn(0,1)}
 a.ok(options.has(17)&&options.has(9)&&options.has(12));
 for(const excluded of [2,11,18,19,20,21])a.ok(!options.has(excluded));
 cancel();a.deepEqual(snap(),before);
-turn(1,-11);a.equal(snap()[2],8);press(0);a.equal(kind(),8);a.equal(e.schema_picker(),-1);
-console.log('PASS input compatibility, full buffer pool, quick insert');
+turn(1,-11);a.equal(snap()[2],before[2]);press(0);a.equal(e.schema_picker(),0);cancel();
+console.log('PASS input compatibility, full buffer pool, insertion point keeps the picker available');

@@ -47,6 +47,25 @@ int main(int argc,char**argv){
 
  if(argc==2){Synth demo;patch(&demo,1,0);FILE*f=fopen(argv[1],"wb");assert(f);fwrite(&demo.g,sizeof demo.g,1,f);fwrite(demo.mac,8,1,f);fputc(demo.algorithm,f);fclose(f);return 0;}
  Synth s;for(int i=0;i<4;i++){patch(&s,3,0);s.g.n[0].p[1].v=i*33;compare(s);}
+ patch(&s,1,0);
+ Node *osc=&s.g.n[0];
+ for(int v=0;v<=100;v++){
+  osc->p[0].v=v;
+  assert(node_value(&s,osc,0)==CENTER_CT+100*((int)(v*.48f+.5f)-24));
+ }
+ tune_enable(osc);tune_write(osc,0,CENTER_CT+695);
+ tune_write(osc,1,CENTER_CT-250);tune_write(osc,2,CENTER_CT+250);
+ osc->p[0].lane=26;
+ assert(mapped_value(osc,0,0)==CENTER_CT+445);
+ assert(mapped_value(osc,0,1)==CENTER_CT+945);
+ assert(mapped_value(osc,0,.5f)==CENTER_CT+695);
+ compare(s);
+ osc->in[3]=TUNE_TAG+1;assert(mapped_value(osc,0,1)==CENTER_CT+995);
+ osc->in[3]=TUNE_TAG+2;assert(mapped_value(osc,0,1)==CENTER_CT+695);
+ osc->in[3]=TUNE_TAG;tune_write(osc,0,CENTER_CT-7);
+ set_source(&osc->p[0],9+free_id(&s.g));
+ s.g.n[driver_id(osc->p[0])]=make_node(LFO);assert(valid(&s.g));compare(s);
+ puts("PASS: old tuning, cent offsets, semitone and octave resolution, relative driver DSP");
  patch(&s,2,1);for(int i=0;i<32;i++){s.algorithm=i;compare(s);}
  patch(&s,1,1);wrap(&s.g,s.g.root,FILTER);wrap(&s.g,s.g.root,GAIN);
  int a=wrap(&s.g,s.g.root,ADD);attach(&s.g,a,MIDI,1);attach(&s.g,a,MACRO,2);attach(&s.g,a,LFO,3);

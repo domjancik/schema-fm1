@@ -41,7 +41,36 @@ EXPORT void schema_stop(void) {
 }
 
 /* Isolated browser demonstration. No flash or saved object is read or written. */
+EXPORT void schema_audition_fx(int kind){
+ if(kind<SATURATE || kind>REVERB_FX || !syn.edit || syn.sel!=0 || picker.active)return;
+ syn.choice=kind;
+ if(syn.g.n[0].kind!=kind)command(&syn,2);
+ dirty_screen=1;
+}
 EXPORT void schema_grid_demo(int wide){
+ if(wide==8){
+  /* Seven real saw branches. M1 spreads matched pairs from unison. */
+  mode(&syn,1);memset(&syn.g,0,sizeof syn.g);
+  Graph*g=&syn.g;g->n[0]=make_node(ENV);
+  int filter=attach(g,0,FILTER,0),mix=attach(g,filter,ADD,0);
+  int low=attach(g,mix,ADD,0),high=attach(g,mix,ADD,1);
+  static const int cents[]={-37,-19,-8,0,9,20,39};
+  for(int i=0;i<7;i++){
+   int id=attach(g,i<4?low:high,OSC,i%4);
+   Node*n=&g->n[id];n->p[1].v=33;n->p[3].v=i==3?42:26;
+   tune_enable(n);
+   if(i!=3){
+    n->p[0].lane=26;
+    tune_write(n,1,CENTER_CT);tune_write(n,2,CENTER_CT+cents[i]);
+   }
+   if(i==4)syn.sel=id;
+  }
+  g->n[filter].p[0]=(Param){70,2,24,95};g->n[filter].p[1].v=12;
+  g->n[0].p[0]=(Param){5,3,2,66};g->n[0].p[2].v=84;
+  g->n[0].p[3]=(Param){22,4,7,72};
+  syn.mac[0]=53;syn.mac[1]=79;syn.mac[2]=6;syn.mac[3]=32;
+  syn.field=syn.slot=syn.bank=0;syn.choice=LFO;dirty_screen=1;return;
+ }
  if(wide==7){
   mode(&syn,1);memset(&syn.g,0,sizeof syn.g);
   Graph*g=&syn.g;g->n[0]=make_node(ENV);
@@ -140,7 +169,7 @@ EXPORT int schema_orbit_demo(void){
  Patch patch;memcpy(&patch,patch_io,sizeof patch);
  if(!patch_ok(&patch))return 0;
  *slot_at(10)=patch;recall_patch(10);mode(&syn,1);
- for(int id=0;id<16;id++)if(syn.g.n[id].kind==OSC && syn.g.n[id].p[2].lane>=9){
+ for(int id=0;id<16;id++)if(syn.g.n[id].kind==OSC && source_id(syn.g.n[id].p[2])>=9){
   syn.sel=id;syn.field=2;dirty_screen=1;return 1;
  }
  return 0;

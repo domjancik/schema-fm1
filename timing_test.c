@@ -63,5 +63,7 @@ int main(void){
  assert(!strcmp(property_units(DELAY_FX,0,100),"185.0 ms"));
  assert(!strcmp(property_units(LFO,0,100),"30.05 Hz"));
  assert(!strcmp(property_units(ENV,0,100),"1000 ms"));
- assert(!strcmp(property_units(OSC,0,0),"-24 st"));
+ assert(!strcmp(property_units(OSC,0,0),"-48.00 st"));
+ assert(!strcmp(property_units(OSC,0,CENTER_CT+705),"7.05 st"));
+ assert(!strcmp(property_units(OSC,0,CENTER_CT-7),"-0.07 st"));
 }

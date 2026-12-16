@@ -19,8 +19,8 @@ console.log('PASS: one oscillator, two property stacks, panel entry and return')
 e.web_buttons(2);tick();map();e.web_buttons(0);tick();a.equal(e.schema_map_choice(),0);e.web_enc(0,2);tick();map();a.equal(snap()[off+7+2*4],2);
 map();a.equal(e.schema_map_choice(),2);e.web_enc(0,1);tick();e.web_buttons(16);tick();e.web_buttons(0);tick();a.equal(e.schema_map_choice(),-1);a.equal(snap()[off+7+2*4],2);
 e.web_keys(1<<11);tick();e.web_keys(0);tick();a.equal(snap()[off+7+2*4],width+9);
-e.web_enc(1,-100);tick();e.web_enc(1,10);tick();a.equal(snap()[2],12);
-console.log('PASS: Map chooses Macro 2 or Stack, Undo restores stack, picker skips retired kind');
+const previousChoice=snap()[2];e.web_enc(1,1);tick();a.equal(snap()[2],previousChoice);
+console.log('PASS: Map chooses Macro 2 or Stack, Undo restores stack, ALGO leaves the block choice intact');
 e.schema_grid_demo(3);tick();e.web_enc(3,-1);tick();map();
 a.equal(snap()[1],width);
 function selMap(){e.web_buttons(2);tick();map();e.web_buttons(0);tick()}

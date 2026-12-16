@@ -11,7 +11,7 @@ static int open_driver(void){
  Node*n=g->n+id;if(f>=param_count(n)||n->kind==LAYERS)return 0;
  int root=driver_id(n->p[f]);
  if(root<0){int k=syn.choice;root=free_id(g);if(root<0)return 0;
-  if(k==LAYERS||k==RETIRED_DRIVE)k=LFO;
+  if(k==LAYERS || k==RETIRED_DRIVE || k==ADD || (tune_field(n,f) && k!=ENV))k=LFO;
   if(k==LAG){int count=0;for(int i=0;i<16;i++)count+=g->n[i].kind==LAG;if(count>=LAG_LINES)return 0;}
   if(buffered_fx(k)){int count=0;for(int i=0;i<16;i++)count+=buffered_fx(g->n[i].kind);if(count>=2)return 0;}
   syn.undo=*g;g->n[root]=make_node(k);n->p[f].lane=9+root;

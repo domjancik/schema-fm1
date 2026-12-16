@@ -125,36 +125,46 @@ static void turn_map_source(int delta){
  position=bound(position+delta,first,9);
  map_choice=position<0?MAP_LAYER_ABOVE:position;
 }
+#include "map_edit.h"
 static void map_press(int change_source){
  Node *node=&syn.g.n[syn.sel];
  Param *p=&node->p[syn.field];
  if(!map_open && !change_source){
-  if(p->lane>=9){open_driver();return;}
+  if(source_id(*p)>=9){open_driver();return;}
   if(leave_driver())return;
  }
  if(syn.field>=param_count(node)){edit_hint("Select a parameter");return;}
- if(!map_open){map_open=1;map_choice=p->lane>0 && p->lane<=8?p->lane:0;
+ if(!map_open){
+  map_open=1;map_draft=*node;
+  map_choice=source_id(*p)<=8?source_id(*p):0;
+  if(tune_field(node,syn.field) && !p->lane)tune_enable(&map_draft);
   if(node->kind==LAYERS&&!map_choice)map_choice=1;
   help.hint=0;return;}
+ int f=syn.field;
  map_open=0;
  if(map_choice==MAP_LAYER_ABOVE){
-  int ok=map_layer_above();syn.failed=!ok;
+  int ok=map_layer_above();if(ok)apply_draft(node,f);syn.failed=!ok;
   edit_hint(ok?"Mapped: editing source layer":"No free block for Layer Above");return;
  }
- if(!map_choice){if(!open_driver())edit_hint("No space for driver");return;}
+ if(!map_choice){
+  if(source_id(*p)>=9)syn.undo=syn.g;
+  if(!open_driver())edit_hint("No space for driver");
+  else apply_draft(node,f);
+  return;
+ }
  int lane=map_choice==9?0:map_choice;
- if(p->lane==lane)return;
+ if(source_id(*p)==lane && !lane)return;
  syn.undo=syn.g;
- if(p->lane>=9){unsigned used=0;if(!walk(&syn.g,driver_id(*p),&used))return;
+ if(source_id(*p)>=9){unsigned used=0;if(!walk(&syn.g,driver_id(*p),&used))return;
   for(int i=0;i<16;i++)if(used&(1u<<i))syn.g.n[i]=(Node){0};}
- p->lane=lane;syn.mark=-1;
+ p->lane=lane;apply_draft(node,f);syn.mark=-1;
 }
 static void map_key(int down,int sel_held){
  if(!down){
   if(map_gesture.pending){map_gesture.pending=0;map_press(0);}
  }else{
   int owner,field;
-  int navigation=syn.g.n[syn.sel].p[syn.field].lane>=9 ||
+  int navigation=source_id(syn.g.n[syn.sel].p[syn.field])>=9 ||
                  driver_scope(&syn.g,syn.sel,&owner,&field)>=0;
   if(map_open || sel_held || !navigation)map_press(sel_held);
   else{
@@ -369,7 +379,7 @@ static void panel_turn(int e, int delta) {
   dirty_screen = 1;
   macro_focus=0;
   if(help.map)return;
-  if(map_open){if(e==EN_SELECT||e==EN_K1)turn_map_source(delta);return;}
+  if(map_open){map_turn(e,delta,buttons_old&(1u<<B_SEL));return;}
   if(e!=EN_SELECT || syn.mark<0)help.hint=0;
   syn.failed = 0;
   if (e == EN_PRESET) {
@@ -410,33 +420,29 @@ static void panel_turn(int e, int delta) {
     if(e==EN_SELECT||e==EN_ALGO||e==EN_K1)pick_turn(e,delta);
     return;
   }
-  picker.quick=e==EN_ALGO;
+  picker.quick=0;
   if(e==EN_SELECT){if(buttons_old&(1u<<B_SEL))layer_switch(delta);else grid_turn(delta,visible_root());}
-  if (e == EN_ALGO)
-    {int index=syn.choice-(syn.choice>RETIRED_DRIVE);
-     index=bound(index+delta,1,KINDS-2);syn.choice=index+(index>=RETIRED_DRIVE);}
-  int available=param_count(&syn.g.n[syn.sel]);
-  if (e == EN_K1)
-    syn.field = bound(syn.field + delta, 0, available?available-1:0);
-  Param *p = &syn.g.n[syn.sel].p[syn.field];
-  if (e == EN_K2 && available)
-    p->v = step_choice(parameter_choice(syn.g.n[syn.sel].kind,syn.field),p->v,delta);
-  if (e == EN_K3) {
-    if (buttons_old & (1u << B_SEL)){
-      if(available)
-      p->lo = bound(p->lo + delta, 0, 100);
-    }else{
-      grid_input_turn(delta);
-      int edge=input_edge(&syn);
-      if(edge>=0){
-        static char label[]="Under input 1   Insert or Input";
-        label[12]='1'+edge;edit_hint(label);
-      }else if(syn.g.n[syn.sel].count==cap(syn.g.n[syn.sel].kind))
-        edit_hint("Insert below selected block");
-    }
+  if(e==EN_ALGO){
+    grid_input_turn(delta);
+    int edge=input_edge(&syn);
+    if(edge>=0){
+      static char label[]="Under input 1   Insert or Input";
+      label[12]='1'+edge;edit_hint(label);
+    }else if(syn.g.n[syn.sel].count==cap(syn.g.n[syn.sel].kind))
+      edit_hint("Insert below selected block");
+    return;
   }
-  if (e == EN_K4 && available)
-    p->hi = bound(p->hi + delta, 0, 100);
+  Node*n=&syn.g.n[syn.sel];
+  int available=param_count(n),fine=buttons_old&(1u<<B_SEL);
+  if(e==EN_K1)syn.field=bound(syn.field+delta,0,available?available-1:0);
+  if(syn.field>=available)return;
+  Param *p=&n->p[syn.field];
+  if(e==EN_K2){
+    if(tune_field(n,syn.field))adjust_range(n,0,0,delta,fine);
+    else p->v=step_choice(parameter_choice(n->kind,syn.field),p->v,delta);
+  }
+  if((e==EN_K3 || e==EN_K4) && p->lane)
+    adjust_range(n,syn.field,e==EN_K3?1:2,delta,fine);
 }
 static void panel_mode(int edit){
   /* Keep source 80 sounding while the physical keys change roles. */

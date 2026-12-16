@@ -32,7 +32,7 @@ static void grid_values(int repaint){
   uint16_t surface=grid_fill[grid_group(kind)];
   if(!repaint)cv_begin(w,15,surface);
   const char *label=raw<0?"Idle":choice_label_at(&syn.g,id,f,raw);
-  if(!label && w>=49)label=property_units(kind,f,raw);
+  if(!label && (w>=49 || tune_field(&syn.g.n[id],f)))label=property_units(kind,f,raw);
   if(!label)label=unit_text(v,0,"");
   char short_label[16];
   if(text_w(&FONT_XS,label)>w){
@@ -78,9 +78,33 @@ static void mapped_readout(int full){
  int stored;
  if(choice==CONTINUOUS){
   cv_rect(x,y+2,226,3,track);
-  int width=bound((int)(actual*2.26f+.5f),0,226);
-  if(width)cv_rect(x,y+2,width,3,GRID_MINT);
-  stored=(p.v*225+50)/100;
+  /* Zoom a relative pitch range around the base. A few cents of vibrato
+     would otherwise occupy less than one pixel on a 96-semitone scale. */
+  int tune=tune_field(node,syn.field),base=manual_value(node,syn.field);
+  int left=0,span=tune?FULL_CT:100,ends[2];
+  for(int i=0;i<2;i++){
+   ends[i]=tune?tune_part(node,i+1):endpoint(p,i+1);
+   if(relative(p))ends[i]+=base-(tune?CENTER_CT:0);
+  }
+  if(tune && relative(p)){
+   int radius=12;
+   for(int i=0;i<2;i++){
+    int d=ends[i]-base;if(d<0)d=-d;
+    if(d>radius)radius=d;
+   }
+   left=base-radius;span=radius*2;
+  }
+  stored=bound(((base-left)*225+span/2)/span,0,224);
+  int live=bound((int)((actual-left)*225/span+.5f),0,224);
+  if(actual>=0){
+   int start=relative(p)?stored:0;
+   cv_rect(x+(live<start?live:start),y+2,(live<start?start-live:live-start)+1,3,GRID_MINT);
+  }
+  for(int i=0;i<2;i++){
+   int at=bound(((ends[i]-left)*225+span/2)/span,0,224);
+   cv_rect(x+at,y+1,2,5,GRID_MUTED);
+  }
+  if(actual>=0)cv_rect(x+live,y,2,7,GRID_MINT);
  }else{
   int count=choice_count(choice);
   for(int i=0;i<count;i++){
@@ -144,7 +168,7 @@ static void layer_header(int layer,int count){
 static void macro_readout(int lane){
  int count=0,id=0,field=0;
  for(int i=0;i<16;i++)if(syn.g.n[i].kind)
-  for(int f=0;f<param_count(&syn.g.n[i]);f++)if(syn.g.n[i].p[f].lane==lane){
+  for(int f=0;f<param_count(&syn.g.n[i]);f++)if(source_id(syn.g.n[i].p[f])==lane){
    count++;id=i;field=f;
   }
  const char *name=0;
@@ -154,12 +178,23 @@ static void macro_readout(int lane){
  Node*n=&syn.g.n[id];
  cv_text(37,4,&FONT_B,name?name:count?fields[n->kind][field]:"Unmapped",C_WHITE);
  if(count==1){
-  float value=param_value(&syn,n->p[field]);
+  float value=node_value(&syn,n,field);
   const char*label=choice_label_at(&syn.g,id,field,value);
   if(!label)label=property_units(n->kind,field,value);
   if(!label)label=unit_text(value,0,"");
   cv_text(168,5,&FONT_XS,label,GRID_MINT);
  }else if(count)cv_text(168,5,&FONT_XS,unit_text(count,0," targets"),GRID_MINT);
+}
+static const char *pitch_mode(const Node*n){
+ int mode=extended(n)?n->in[3]-TUNE_TAG:1;
+ return mode==0?"K2  Continuous":mode==1?"K2  Semitone":"K2  Octave";
+}
+static void draw_range(const Node*n,int f,int x,int y){
+ for(int j=1;j<=2;j++,x+=86){
+  cv_text(x,y,&FONT_XS,j==1?"K3":"K4",GRID_MUTED);
+  const char*label=tune_field(n,f)?unit_text((tune_part(n,j)-CENTER_CT)*.01f,2," st"):unit_text(endpoint(n->p[f],j),0,"");
+  cv_text(x+19,y,&FONT_XS,label,C_WHITE);
+ }
 }
 static void grid_render(int full){
  uint32_t now=plat_ms();unsigned redraw=motion.pending;motion.last=now;
@@ -182,7 +217,7 @@ static void grid_render(int full){
  if(newfocus){motion.previous=motion.edit?motion.focus:-1;motion.pulse=now;motion.focus=sel;motion.edit=syn.edit;}
  slide_to(&motion.x,grid_left*cw,now,cold?0:180);
  slide_to(&motion.y,grid_top*rh-(4-bound(a.rows,1,4))*rh/2,now,cold?0:180);
- slide_to(&motion.ruler,syn.g.n[sel].p[syn.field].v*2.26f,now,(cold||newfocus||motion.field!=syn.field)?0:155);
+ slide_to(&motion.ruler,manual_value(&syn.g.n[sel],syn.field)*226.f/(tune_field(&syn.g.n[sel],syn.field)?FULL_CT:100),now,(cold||newfocus||motion.field!=syn.field)?0:155);
  motion.field=syn.field;motion.ready=1;
  motion.xpx=near_px(slide_at(&motion.x,now));motion.ypx=near_px(slide_at(&motion.y,now));
  int x0=6-motion.xpx,y0=7-motion.ypx;
@@ -246,7 +281,7 @@ static void grid_render(int full){
    badge[id].y=28+y+8;badge[id].last=-2;
   }
   if(mapped&&w>=120){
-   int line=0;for(int f=0;f<4;f++){int lane=block->p[f].lane;if(!lane)continue;
+   int line=0;for(int f=0;f<4;f++){int lane=source_id(block->p[f]);if(!lane)continue;
     int x=left+55+(line/2)*82,yy=y+1+(line%2)*14;line++;
     if(badge_w && f==badge[id].field){
      const char *source=lane>=9?kinds[syn.g.n[lane-9].kind]:map_names[lane];
@@ -339,17 +374,16 @@ static void grid_render(int full){
   cv_text(64,51,&FONT_XS,"Apply",C_WHITE);
   cv_text(142,51,&FONT_XS,"EDIT  Cancel",C_WHITE);
  }else if(syn.edit && map_open){
-  Node *owner=&syn.g.n[sel];
-  cv_text(7,3,&FONT_XS,kinds[owner->kind],GRID_MUTED);
-  cv_text(65,3,&FONT_XS,fields[owner->kind][syn.field],GRID_MINT);
-  cv_text(7,19,&FONT_M,map_names[map_choice],C_WHITE);
-  int layer_number=layer_index_for(&syn.g,sel);
-  if(!map_choice && layer_number>0)cv_text(145,22,&FONT_XS,"< Layer Above",GRID_MINT);
-  if(map_choice==MAP_LAYER_ABOVE && layer_number>0){
-   cv_text(143,22,&FONT_XS,"Edit L",GRID_MINT);
-   grid_fig(171,22,layer_number,&FONT_XS,GRID_MINT);
-  }
-  cv_text(7,49,&FONT_XS,"SELECT choose   MAP apply   EDIT cancel",GRID_MINT);
+  Node *owner=&map_draft;
+  int f=syn.field;
+  cv_text(5,1,&FONT_XS,"SELECT",GRID_MUTED);
+  cv_text(49,0,&FONT_B,map_names[map_choice],C_WHITE);
+  cv_text(148,1,&FONT_XS,"MAP apply",GRID_MINT);
+  cv_text(7,17,&FONT_XS,relative(owner->p[f])?"K1  Relative":"K1  Absolute",GRID_MINT);
+  if(tune_field(owner,f))cv_text(112,17,&FONT_XS,pitch_mode(owner),C_WHITE);
+  else cv_text(112,17,&FONT_XS,fields[owner->kind][f],C_WHITE);
+  draw_range(owner,f,7,33);
+  cv_text(7,50,&FONT_XS,!map_choice&&layer>0?"Left  Layer Above     EDIT cancel":tune_field(owner,f)?"SEL fine range     EDIT cancel":"SELECT source     EDIT cancel",GRID_MUTED);
  }else if(syn.edit && (buttons_old&(1u<<B_SEL))){
   Node *block=&syn.g.n[sel];int owner,field;
   int inside=driver_scope(&syn.g,sel,&owner,&field)>=0;
@@ -357,43 +391,35 @@ static void grid_render(int full){
   cv_text(6,2,&FONT_XS,"SEL HELD",GRID_BG);
   cv_text(74,2,&FONT_XS,kinds[block->kind],GRID_BG);
   cv_text(131,2,&FONT_XS,fields[block->kind][syn.field],GRID_BG);
-  cv_text(7,18,&FONT_B,syn.field<param_count(block)?"MAP   Choose source":"No parameter selected",C_WHITE);
-  if(syn.field<param_count(block)){
-   Param range=block->p[syn.field];
-   cv_text(7,36,&FONT_XS,"K3 From",GRID_MUTED);grid_fig(55,36,range.lo,&FONT_XS,C_WHITE);
-   cv_text(107,36,&FONT_XS,"K4 To",GRID_MUTED);grid_fig(148,36,range.hi,&FONT_XS,C_WHITE);
-  }
-  cv_text(7,52,&FONT_XS,inside?"PLAY  Back to owner":"SELECT  Layers    SEQ  Add layer",GRID_MINT);
+  if(tune_field(block,syn.field)){
+   cv_text(7,19,&FONT_XS,"K2  Fine",GRID_MUTED);
+   cv_text(60,19,&FONT_B,property_units(OSC,0,tune_part(block,0)),C_WHITE);
+   cv_text(146,19,&FONT_XS,"1 cent / tick",GRID_MINT);
+  }else cv_text(7,18,&FONT_B,syn.field<param_count(block)?"MAP   Choose source":"No parameter selected",C_WHITE);
+  if(block->p[syn.field].lane)draw_range(block,syn.field,7,36);
+  cv_text(7,52,&FONT_XS,inside?"PLAY  Back to owner":block->p[syn.field].lane?"Hold MAP source    SELECT layers":"SELECT  Layers    SEQ  Add layer",GRID_MINT);
  }else if(syn.edit){
   Node*n=syn.g.n+sel;Param p=n->p[syn.field];
-  cv_text(7,3,&FONT_XS,(const char*[]){"CRT","MOD","CMB"}[grid_group(syn.choice)],GRID_MUTED);
-  cv_text(33,3,&FONT_XS,kinds[syn.choice],GRID_MINT);
-  cv_text(85,3,&FONT_XS,"M",GRID_MUTED);grid_fig(96,3,p.lane,&FONT_XS,GRID_MUTED);
-  grid_fig(119,3,p.lo,&FONT_XS,GRID_MUTED);cv_text(142,3,&FONT_XS,">",GRID_MUTED);grid_fig(154,3,p.hi,&FONT_XS,GRID_MUTED);
-
   int owner=-1,of=0;int scope=driver_scope(&syn.g,sel,&owner,&of);
-  if(scope>=0){cv_rect(0,1,240,16,GRID_BG);cv_text(6,2,&FONT_XS,kinds[syn.g.n[owner].kind],GRID_MUTED);
-   cv_text(44,2,&FONT_XS,fields[syn.g.n[owner].kind][of],GRID_MINT);cv_text(100,2,&FONT_XS,p.lane>=9?"MAP open / hold: source":"MAP back / hold: source",C_WHITE);}
-  else if(p.lane>=9){
-   cv_rect(0,1,240,16,GRID_BG);
-   cv_text(6,2,&FONT_XS,"Tap MAP open   Hold: source",GRID_MINT);
-   grid_fig(163,2,p.lo,&FONT_XS,GRID_MUTED);cv_text(186,2,&FONT_XS,">",GRID_MUTED);
-   grid_fig(200,2,p.hi,&FONT_XS,GRID_MUTED);
-  }
-  if(help.hint&&scope<0&&p.lane<9){cv_rect(0,1,240,16,GRID_BG);cv_text(6,2,&FONT_XS,help.hint,GRID_MINT);}
-  if(n->kind==ABOVE&&p.lane<9&&!help.hint&&scope<0){
+  if(p.lane){
+   cv_text(6,2,&FONT_XS,relative(p)?"REL":"ABS",GRID_MINT);
+   if(source_id(p)>=9)cv_text(31,2,&FONT_XS,"MAP >",C_WHITE);
+   else {cv_text(31,2,&FONT_XS,"M",C_WHITE);grid_fig(42,2,source_id(p),&FONT_XS,C_WHITE);}
+   draw_range(n,syn.field,66,2);
+  }else if(help.hint)cv_text(6,2,&FONT_XS,help.hint,GRID_MINT);
+  else if(scope>=0){
+   cv_text(6,2,&FONT_XS,fields[syn.g.n[owner].kind][of],GRID_MINT);
+   cv_text(72,2,&FONT_XS,"MAP back / hold source",C_WHITE);
+  }else if(n->kind==ABOVE){
    int src=layer-1-bound((int)(param_value(&syn,n->p[0])+.5f),0,2);
-   cv_rect(0,1,82,16,GRID_BG);cv_text(7,3,&FONT_XS,src<0?"NO SOURCE":"FROM L",GRID_MINT);
+   cv_text(7,3,&FONT_XS,src<0?"NO SOURCE":"FROM L",GRID_MINT);
    if(src>=0)grid_fig(48,3,src+1,&FONT_XS,GRID_MINT);
-  }
-  if(scope<0&&p.lane<9&&!help.hint){
-   cv_rect(180,1,60,16,GRID_MINT);cv_text(186,2,&FONT_XS,"Hold SEL",GRID_BG);
-  }
+  }else cv_text(7,2,&FONT_XS,tune_field(n,syn.field)?"K2 semitones   SEL + K2 cents":"ALGO input    MAP source    Hold SEL",GRID_MUTED);
   int count=param_count(n),has=syn.field<count;
   cv_text(7,17,&FONT_M,has?fields[n->kind][syn.field]:"Signal",C_WHITE);
   if(has&&!p.lane){
    const char *label=choice_label(&syn.g,sel,syn.field);
-   if(!label)label=property_units(n->kind,syn.field,p.v);
+   if(!label)label=property_units(n->kind,syn.field,manual_value(n,syn.field));
    if(label)cv_text(82,20,&FONT_XS,label,GRID_MINT);
    else grid_fig(114,19,p.v,&FONT_B,GRID_MINT);
    ruler_strip(7,43,now);
@@ -406,7 +432,7 @@ static void grid_render(int full){
     int x=29+i*205/count,w=29+(i+1)*205/count-x-2,sel=i==syn.field;
     cv_rect(x,49,w,18,sel?RGB(37,63,56):RGB(24,34,32));
     cv_text(x+3,50,&FONT_XS,fields[n->kind][i],sel?C_WHITE:GRID_MUTED);
-    if(n->p[i].lane>=9)cv_rect(x+w-6,51,4,4,GRID_MINT);
+    if(source_id(n->p[i])>=9)cv_rect(x+w-6,51,4,4,GRID_MINT);
     if(sel)cv_rect(x,65,w,2,GRID_MINT);
   }
   if(syn.failed&&!help.hint){cv_rect(77,0,103,17,GRID_BG);cv_text(82,3,&FONT_XS,"EDIT REFUSED",RGB(247,180,95));}

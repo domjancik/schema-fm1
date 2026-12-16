@@ -130,14 +130,15 @@ static Node make_node(int k) {
   return n;
 }
 /* Wire values 1..8 select macros; 9..24 own a driver node in the shared pool. */
-static int driver_id(Param p){return (int)p.lane-9;}
+#include "app/pitch.h"
+static int driver_id(Param p){return source_id(p)-9;}
 static int driver_owner(const Graph*g,int root,int*field){
  for(int i=0;i<16;i++)if(g->n[i].kind)for(int j=0;j<4;j++)
   if(driver_id(g->n[i].p[j])==root){*field=j;return i;}
  return -1;
 }
 static inline int buffered_fx(int kind){return kind>=CHORUS_FX && kind<=REVERB_FX;}
-static inline int driven(const Node*n){return n->p[0].lane>=9||n->p[1].lane>=9||n->p[2].lane>=9||n->p[3].lane>=9;}
+static inline int driven(const Node*n){return source_id(n->p[0])>=9||source_id(n->p[1])>=9||source_id(n->p[2])>=9||source_id(n->p[3])>=9;}
 static int walk(const Graph *g, int id, unsigned *seen) {
   if (id < 0 || id >= 16 || (*seen & (1u << id)))
     return 0;
@@ -145,11 +146,12 @@ static int walk(const Graph *g, int id, unsigned *seen) {
   const Node *n = g->n + id;
   if ((n->kind==LAYERS && (id!=g->root || !n->count)) || !n->kind || n->kind >= KINDS || n->count > cap(n->kind))
     return 0;
+  if(!pitch_valid(n))return 0;
   for (int i = 0; i < 4; i++) {
     Param p = n->p[i];
-    if (p.v > 100 || p.lo > 100 || p.hi > 100 || p.lane > 24)
+    if (p.v > 100 || p.lo > 100 || p.hi > 100 || p.lane>124 || (p.lane && !source_id(p)) || (tune_field(n,i) && relative(p) && !extended(n)))
       return 0;
-    if(p.lane>=9 && (i>=param_count(n)||n->kind==LAYERS||!walk(g,driver_id(p),seen)))return 0;
+    if(source_id(p)>=9 && (i>=param_count(n)||n->kind==LAYERS||!walk(g,driver_id(p),seen)))return 0;
   }
   for (int i = 0; i < n->count; i++)
     if (!walk(g, n->in[i], seen))
@@ -192,7 +194,7 @@ static void redirect(Graph *g, int old, int next) {
   int at = 0, p = parent_id(g, old, &at);
   if (p < 0){
     int owner=driver_owner(g,old,&at);
-    if(owner>=0)g->n[owner].p[at].lane=9+next;else g->root=next;
+    if(owner>=0)set_source(&g->n[owner].p[at],9+next);else g->root=next;
   }
   else
     g->n[p].in[at] = next;
@@ -279,7 +281,7 @@ static int recall(Synth *s, int dst, int pos) {
     if (b->n[i].kind) {
       Node *c = &s->g.n[map[i]];
       *c = b->n[i];
-      for(int f=0;f<4;f++)if(c->p[f].lane>=9)c->p[f].lane=9+map[driver_id(c->p[f])];
+      for(int f=0;f<4;f++)if(source_id(c->p[f])>=9)set_source(&c->p[f],9+map[driver_id(c->p[f])]);
       for (int a = 0; a < c->count; a++)
         c->in[a] = map[c->in[a]];
     }
@@ -288,7 +290,7 @@ static int recall(Synth *s, int dst, int pos) {
   return root;
 }
 static void discard_drivers(Graph*g,Node*n){
- for(int f=0;f<4;f++)if(n->p[f].lane>=9){unsigned used=0;
+ for(int f=0;f<4;f++)if(source_id(n->p[f])>=9){unsigned used=0;
   if(walk(g,driver_id(n->p[f]),&used))for(int i=0;i<16;i++)if(used&(1u<<i))g->n[i]=(Node){0};
   n->p[f].lane=0;
  }
@@ -307,7 +309,7 @@ static inline int upgrade_graph(Graph *graph){
   if(wrapper->count==2){
    for(int f=0;f<3;f++)if(wrapper->p[f].lane)return 0;
    int f=(wrapper->p[0].v*3+50)/100;
-   if(f>=param_count(&copy.n[target])||copy.n[target].p[f].lane>=9)return 0;
+   if(f>=param_count(&copy.n[target])||source_id(copy.n[target].p[f])>=9)return 0;
    Param *property=&copy.n[target].p[f];
    property->lane=9+wrapper->in[1];property->lo=wrapper->p[1].v;property->hi=wrapper->p[2].v;
   }
@@ -343,7 +345,7 @@ static void command(Synth *s, int op) {
     else {
       Node t = make_node(k);
       t.count = n->count;
-      memcpy(t.in, n->in, 4);
+      memcpy(t.in, n->in, n->count);
       discard_drivers(g,n);*n = t;
     }
     break;
@@ -423,12 +425,25 @@ static float tuning(int note) {
   return .00018539227f * semis[note % 12] * (1u << (note / 12));
 }
 static float param_value(Synth *s, Param p) {
-  return p.lane && p.lane<=8 ? p.lo + (p.hi - p.lo) * s->mac[p.lane - 1] * .01f : p.v;
+  int lane=source_id(p);
+  if(!lane || lane>8)return p.v;
+  if(!relative(p))return p.lo+(p.hi-p.lo)*s->mac[lane-1]*.01f;
+  int lo=endpoint(p,1);
+  float v=p.v+lo+(endpoint(p,2)-lo)*s->mac[lane-1]*.01f;
+  return v<0?0:v>100?100:v;
+}
+static inline float node_value(Synth*s,const Node*n,int f){
+ Param p=n->p[f];
+ if(!tune_field(n,f))return param_value(s,p);
+ int lane=source_id(p);
+ if(!lane || lane>8)return tune_part(n,0);
+ if(!extended(n))return CENTER_CT+100*((int)(param_value(s,p)*.48f+.5f)-24);
+ return mapped_value(n,f,s->mac[lane-1]*.01f);
 }
 /* A stack is voice-local. Macro mappings also have a value at idle. */
 static inline float resolved_at(Synth *s,int id,int field){
  Param p=s->g.n[id].p[field];
- if(p.lane<9)return param_value(s,p);
+ if(source_id(p)<9)return node_value(s,&s->g.n[id],field);
  return (s->readout.valid&(1u<<id))?s->readout.value[id][field]:-1;
 }
 static inline float resolved_parameter(Synth *s){return resolved_at(s,s->sel,s->field);}
@@ -439,8 +454,8 @@ static inline __attribute__((always_inline)) float render_value(Synth *s, Voice 
   State *z = v->state + id;
   float p[4];
   for (int j = 0; j < 4; j++)
-    {Param q=n->p[j];p[j] = j == override ? value : q.lane>=9 ?
-      q.lo+(q.hi-q.lo)*unit(render_node(s,v,driver_id(q),-1,0)) : param_value(s,q);}
+    {Param q=n->p[j];p[j] = j == override ? value : source_id(q)>=9 ?
+      mapped_value(n,j,unit(render_node(s,v,driver_id(q),-1,0))) : node_value(s,n,j);}
   if(s->readout.capture){
     memcpy(s->readout.value[id],p,sizeof p);
     s->readout.valid|=1u<<id;
@@ -492,7 +507,7 @@ static inline __attribute__((always_inline)) float render_value(Synth *s, Voice 
   case LFO: {
     float step =
         n->kind == OSC
-            ? glide_tuning(v->note + (int)(p[0] * .48f + .5f) - 24,v->glide_offset) * s->pitch
+            ? glide_tuning(v->note,(p[0]-CENTER_CT)*.01f+v->glide_offset) * s->pitch
             : (.05f + a * a * 30) / 44100;
     float ph = z->ph[0] = cycle(z->ph[0] + step);
     int wave = (int)((n->kind == OSC ? b : d) * 3 + .5f);

@@ -33,9 +33,11 @@ with sync_playwright() as pw:
     until("document.body.dataset.gates==='0' && document.body.dataset.edit==='1'")
     p.keyboard.up("a")
     click("[data-note='0']")
+    until("document.body.dataset.picker==='0'")
+    wheel('ALGORITHM',-100)
     until("document.querySelector('#tree').innerText.includes('Add')")
-    for _ in range(7):
-        wheel('ALGORITHM',100)
+    click("[data-note='0']")
+    click("[data-note='1']")
     click("[data-note='1']")
     until("document.querySelector('#tree').innerText.includes('Osc')")
     # Firmware framebuffer, independent of browser panel scaling and the graph inspector.
