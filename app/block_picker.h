@@ -39,7 +39,7 @@ static void pick_start(int op){
  int under=op!=2 && input_edge(&syn)>=0;
  if((op!=2 && free_id(&syn.g)<0) || (!under && op==1 && n->count>=cap(n->kind)) ||
     (!under && op==0 && n->kind==LAYERS)){
-  syn.failed=1;edit_hint(op==1 && n->count>=cap(n->kind)?"K3 selects an existing input":"No room here for a new block");return;
+  syn.failed=1;edit_hint(op==1 && n->count>=cap(n->kind)?"ALGO selects an existing input":"No room here for a new block");return;
  }
  int buffered=0,lags=0;
  Graph available=syn.g;

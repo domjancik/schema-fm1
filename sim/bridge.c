@@ -22,7 +22,7 @@ EXPORT int schema_intro(int t){
  return 1;
 }
 EXPORT const unsigned char *schema_snapshot(void) {
-    static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS+1];
+    static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS+2];
     const unsigned char header[] = {syn.edit, syn.sel, syn.choice, syn.field,
         syn.slot, syn.mark+1, syn.failed, active(&syn), mem.current, syn.algorithm,
         syn.bank, syn.page, syn.oct+4, syn.mono, syn.g.root, arp, playing, recording};
@@ -31,8 +31,19 @@ EXPORT const unsigned char *schema_snapshot(void) {
     unsigned char *out=snap+18+sizeof(Graph);
     *out++=master_sel;*out++=chain.count;
     memcpy(out,chain.stage,sizeof chain.stage);
-    snap[sizeof snap-1]=LIVE;
+    snap[sizeof snap-2]=LIVE;
+    snap[sizeof snap-1]=guide.opened?guide.page+1:0;
     return snap;
+}
+EXPORT int schema_guide_count(void){return G_COUNT;}
+EXPORT int schema_guide_index(void){return guide.index;}
+EXPORT const char*schema_guide_overflow(void){
+ for(int i=0;i<G_COUNT;i++){
+  const Lesson*p=lessons+i;
+  if(text_w(&FONT_B,p->title)>224)return p->title;
+  for(int j=0;j<6;j++)if(text_w(&FONT_XS,p->lines[j])>203)return p->lines[j];
+ }
+ return 0;
 }
 EXPORT void schema_stop(void) {
     web_buttons(0);

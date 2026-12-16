@@ -67,7 +67,7 @@ class Firmware extends AudioWorkletProcessor {
     if(this.frames>=1470){
       this.frames=0;
       const msg={peak:this.peak,b:e.web_lit_buttons(),k:e.web_lit_keys(),dim:e.web_dim_keys(),mid:e.schema_mid_keys(),
-        snap:new Uint8Array(buf,e.schema_snapshot(),386).slice()};
+        snap:new Uint8Array(buf,e.schema_snapshot(),387).slice()};
       this.peak=0;
       if(this.blits!==e.web_blits()){
         this.blits=e.web_blits();msg.fb=new Uint16Array(buf,e.web_fb(),57600).slice();

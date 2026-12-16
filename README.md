@@ -10,6 +10,8 @@ Imagine a bright FM bell over a low bass note. Put a delay below the mixer and b
 |:---:|:---:|:---:|
 | ![FM6 and Osc touch the top of Add, with ADSR below](outputs/Grid-240.png) | ![Orbit PWM showing the oscillator’s live pulse width](outputs/Orbit-PWM-live.png) | ![Dry and delayed signals meet at Mix](outputs/Master-FX-grid.png) |
 
+**Hold GLO to open the built-in guide.** Try the second key from the left for a lesson on mixing two sounds, or press ENV to learn how to sweep a filter. Turn SELECT to browse, tap SEL for the index and press GLO to get back to your patch.
+
 ## The grid is the patch
 
 Read the first screen from top to bottom. **Add** spans both sources because it takes both as inputs. **ADSR** controls how quickly the sound fades in and out. Here it sits below Add, so it shapes both sounds together. Follow the joins along the edges of the blocks to see where each signal goes.

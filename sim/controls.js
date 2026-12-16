@@ -51,7 +51,7 @@ function preview(){
  }
  requestAnimationFrame(animate);
  const addr=e.schema_live_label(),bytes=new Uint8Array(e.memory.buffer);
- update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),386).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
+ update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),387).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
 }
 const meter=Array.from({length:14},(_,i)=>{const bar=document.createElement('i');bar.style.height=5+i*1.2+'px';$('meter').append(bar);return bar});
 function panelLights(b,k,dim,mid){
@@ -387,10 +387,16 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
   guide[0]=actions[picker]+' · '+names[choice];
   guide[1]='Turn SELECT for blocks, ALGORITHM for categories or KNOB1 for groups. Play the right keys to listen. Press '+actions[picker]+' again to apply or EDIT to cancel.';
  }
+ if(s[386]){
+  $('progress').textContent='GUIDE';
+  guide[0]='Explore the controls';
+  guide[1]='Turn SELECT for lessons or ALGORITHM for chapters. Tap SEL for the index. Press a left edit key to see what it does. GLO returns to your patch.';
+ }
  $('step').textContent=guide[0];$('instruction').textContent=guide[1];
  
  previousSelection=s[1];
- if(picker>=0)status(actions[picker]+' to apply   ·   EDIT to cancel');
+ if(s[386])status('Guide   ·   GLO to return');
+ else if(picker>=0)status(actions[picker]+' to apply   ·   EDIT to cancel');
  else if(edit)status(s[6]?'Edit refused. Check input capacity or choose a compatible block.':'Selected '+names[selected.kind]+' #'+sel+'   ·   ALGORITHM selects insertion point'+ (s[4]>=5?'   ·   Insert under '+names[nodes[selected.inputs[s[4]-5]].kind]+' (input '+(s[4]-4)+')':selected.inputs.length?'   ·   K3 / K4 mapping range':''),!!s[6]);
  else if(live)status('Preset '+(s[8]+1)+'   ·   Algorithm '+(s[9]+1)+'   ·   Octave '+(s[12]-4)+'   ·   '+(s[13]?'Mono':'Poly')+(s[15]?'   ·   ARP':'')+(s[16]?'   ·   Playing':'')+(s[17]?'   ·   Recording':''))
 }

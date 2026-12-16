@@ -445,7 +445,7 @@ static void grid_render(int full){
   }
   cv_text(7,25,&FONT_XS,syn.bank?"M5-8":"M1-4",GRID_MUTED);
   for(int j=0;j<4;j++)grid_fig(51+42*j,24,syn.mac[4*syn.bank+j],&FONT_B,C_WHITE);
-  cv_text(7,49,&FONT_XS,syn.failed?"SAVE FAILED":recording?"RECORD":playing?"PLAYING   SEQ > BPM":arp?"ARP ON":"SEQ   NOTES / BPM",GRID_MINT);
+  cv_text(7,49,&FONT_XS,syn.failed?"SAVE FAILED":recording?"RECORD":playing?"PLAYING   SEQ > BPM":arp?"ARP ON":"Hold GLO for guide",GRID_MINT);
   if(syn.fb.mode==2)feedback_scope(151,42);else {cv_text(163,49,&FONT_XS,"BPM",GRID_MUTED);grid_fig(202,49,mem.tempo,&FONT_XS,C_WHITE);}
  }
  brand_grid_blit(172);

@@ -206,6 +206,7 @@ static void recall_patch(int index) {
 }
 static int boot_pending;
 #include "midi_routes.h"
+#include "guide.h"
 static int memory_ok(void) {
   if (mem.magic != 0x53464d31u || mem.current > 127 || mem.seq > 15 ||
       mem.tempo < 40 || mem.tempo > 240 || mem.fx > 100 || mem.effect > 5 || mem.style > 6 ||
@@ -224,6 +225,7 @@ static int memory_ok(void) {
   return 1;
 }
 void app_init(void) {
+  guide=(struct Guide){0};
   memset(&picker,0,sizeof picker);
   init(&syn, transmit);syn.fb.mode=2;
   buttons_old = keys_old = 0;memset(&help,0,sizeof help);help.preview=-1;
@@ -598,6 +600,12 @@ static void panel_buttons(uint32_t b) {
 /* Steady command groups, with the bright layer reserved for live actions. */
 static void panel_lights(uint32_t btn,uint32_t keys){
  uint32_t b=btn|(recording?1u<<B_REC:0)|(playing?1u<<B_PLAY:0)|(arp?1u<<B_ARP:0);
+ if(guide.opened){
+  int k=lessons[guide.page].key;
+  uint32_t lit=keys|(k>=0 && !guide.index?1u<<k:0);
+  plat_lights(b|(1u<<B_GLO),lit,0,4095u&~lit,2);
+  plat_lights_mid(0,0);return;
+ }
  if(!syn.edit){
   plat_leds(b,keys);plat_lights_mid(0,0);return;
  }
@@ -625,11 +633,13 @@ static void panel_input(void) {
   int port;
   uint32_t f = plat_lock();
   if(keys || btn)boot_pending=0;
-  panel_buttons(btn);
+  int reading=guide_buttons(btn);
+  if(!reading)panel_buttons(btn);
   for (int e = 0; e < NE; e++) {
     int delta=plat_enc(e);
     if(delta)boot_pending=0;
-    panel_turn(e, delta);
+    if(reading)guide_turn(e,delta);
+    else panel_turn(e, delta);
   }
   if(map_gesture.pending){
    if(!syn.edit || picker.active || help.held || syn.sel!=map_gesture.node || syn.field!=map_gesture.field)
@@ -641,6 +651,10 @@ static void panel_input(void) {
   for (int k = 0; k < 27; k++)
     if (((keys ^ keys_old) >> k) & 1) {
       int v = (keys & (1u << k)) ? bound(touch_vel(k), 1, 127) : 0;
+      if(reading && v){
+        if(k<12){guide_key(k);continue;}
+        if(recording)continue;
+      }
       if(k<12 && syn.edit && help.held && v){
         help.map=1;help.preview=k;dirty_screen=1;continue;
       }
@@ -735,6 +749,7 @@ void app_ui_init(void) {
 #include "grid_lcd.h"
 #include "sequence_lcd.h"
 #include "audio_stats.h"
+#include "guide_lcd.h"
 void app_say(const char *a, const char *b) {
   cv_begin(240, 40, C_BLACK);
   cv_text(8, 2, &FONT_B, a, C_HI);
@@ -762,6 +777,7 @@ void app_frame(void) {
     write_pending = 0;
     dirty_screen = 1;
   }
+  if(guide.opened){guide_render();return;}
   feedback_poll();
   if(boot_pending){
     static uint32_t start,last;

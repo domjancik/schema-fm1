@@ -1,5 +1,14 @@
 # Schéma Sound-1 control reference
 
+## Learn on the FM-1
+
+Hold **GLO** for half a second on the synth or simulator. From HOME the guide starts with the controls. From EDIT it looks at the selected block, mapping or pending preview. From FX, SEQ or MIDI it opens a lesson for that screen. Reopen it in the same context to resume where you left off.
+
+- Turn **SELECT** for another lesson. **ALGORITHM** jumps chapters. Tap **SEL** for the index, browse with SELECT and tap SEL to read.
+- Press one of the left 12 keys to learn its editing command. The keyboard diagram and key light show the shortcut. Press **EDIT** for the grid, **ENV** for a filter sweep, **LFO** for a pulse or **SAVE** to learn what gets stored.
+- Tap **GLO** or **HOME** to return, then try the steps. The guide leaves the patch, pending edits and playback in place. The right 15 keys play unless recording. An active recording keeps running, including incoming MIDI. Close the guide to operate transport or make edits.
+- A short **GLO** press outside the guide still shows audio stats. Hold **EDIT** for the compact shortcut map.
+
 ## Play and edit
 
 All 27 keys play at startup. MASTER sets output. OCT− and OCT+ shift by octaves within −4…+4. A key releases the note it actually started. GLO opens or closes audio stats without interrupting notes. Hold SEL and press GLO to silence voices and toggle mono/12-voice poly. MIDI notes are tracked by input port and channel. The oldest sounding voice gives way after free and releasing voices. Local keys transmit notes and poly pressure over USB and BLE. The MIDI control source uses the last pressure value.
