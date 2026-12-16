@@ -84,7 +84,7 @@ def main():
         npx=shutil.which('npx.cmd') or shutil.which('npx')
         if not npx:
             raise SystemExit('Vercel deployment requires npx')
-        subprocess.run([npx,'--offline','vercel','deploy','--prod','--yes','--cwd',str(dest)],check=True)
+        subprocess.run([npx,'--offline','--yes','vercel@69.1.0','deploy','--prod','--yes','--cwd',str(dest)],check=True)
         for name in ['index.html','Schema-FM1-Header.html','Schema-FM1-Ripple.html',
                      'Schema-FM1.html','FM1-Preset-Set.zip',INSTALLER,firmware]:
             live=subprocess.check_output(['curl.exe' if sys.platform=='win32' else 'curl',
