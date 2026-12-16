@@ -2,7 +2,8 @@
    the two cells where the playhead changed. */
 static void sequence_cell(int i,int head,int full){
  int value=i<CURRENT_LENGTH?CURRENT_STEPS[i]:0;
- int next=recording && i==CURRENT_LENGTH;
+ int next=recording && !LIVE && i==CURRENT_LENGTH;
+ int timed=TAKE.count || capturing();
  int lit=i==head;
  uint16_t bg=lit?GRID_MINT:value?grid_fill[0]:RGB(26,35,34);
  uint16_t ink=lit?GRID_BG:value?C_WHITE:GRID_MUTED;
@@ -19,12 +20,27 @@ static void sequence_cell(int i,int head,int full){
   if(oct<0)label[j++]='-';
   label[j++]=(char)('0'+(oct<0?-oct:oct));
   cv_text(x+18,y+5,&FONT_B,label,ink);
-  cv_rect(x+3,y+26,48,2,lit?grid_edge[0]:GRID_BG);
-  cv_rect(x+3,y+26,3+note*45/127,2,lit?GRID_BG:GRID_MINT);
+  if(!timed){
+   cv_rect(x+3,y+26,48,2,lit?grid_edge[0]:GRID_BG);
+   cv_rect(x+3,y+26,3+note*45/127,2,lit?GRID_BG:GRID_MINT);
+  }
  }else if(next){
   cv_rect(x+3,y+26,48,2,RGB(255,160,107));
   cv_text(x+21,y+6,&FONT_B,"+",RGB(255,160,107));
- }else cv_rect(x+25,y+15,9,1,GRID_MUTED);
+ }else if(!timed && i<CURRENT_LENGTH)cv_text(x+18,y+9,&FONT_XS,"REST",ink);
+ else cv_rect(x+25,y+15,9,1,lit?GRID_BG:GRID_MUTED);
+ if(timed && (!capturing() || i<=head)){
+  int row=0;
+  for(int j=0;j<TAKE.count;j++){
+   TimedNote n=TAKE.notes[j];
+   int a=n.on-i*RESOLUTION,b=n.off-i*RESOLUTION;
+   if(a>=RESOLUTION || b<=0)continue;
+   int left=bound(a,0,RESOLUTION)*48/RESOLUTION;
+   int right=(bound(b,0,RESOLUTION)*48+RESOLUTION-1)/RESOLUTION;
+   cv_rect(x+3+left,y+27-2*row,right-left,2,lit?GRID_BG:GRID_MINT);
+   if(row<2)row++;
+  }
+ }
  if(!full)cv_blit(6+(i%4)*58,32+(i/4)*35);
 }
 static void sequence_render(int full){
@@ -35,9 +51,9 @@ static void sequence_render(int full){
   cv_rect(7,8,3,12,GRID_MINT);
   cv_text(15,5,&FONT_B,"Sequence",C_WHITE);
   grid_fig(88,5,mem.seq+1,&FONT_B,GRID_MINT);
-  cv_text(119,6,&FONT_XS,recording?"REC":playing?"PLAY":arp?"ARP":"STOP",recording?RGB(255,160,107):GRID_MINT);
-  grid_fig(179,5,CURRENT_LENGTH,&FONT_B,C_WHITE);
-  cv_text(199,6,&FONT_XS,"/ 16",GRID_MUTED);
+  cv_text(119,6,&FONT_XS,recording?(LIVE && !capturing()?"ARM":"REC"):playing?"PLAY":arp?"ARP":"STOP",recording?RGB(255,160,107):GRID_MINT);
+  grid_fig(179,5,TAKE.count || capturing()?TAKE.count:CURRENT_LENGTH,&FONT_B,C_WHITE);
+  cv_text(199,6,&FONT_XS,TAKE.count || capturing()?"/ 32":"/ 16",GRID_MUTED);
   cv_rect(0,27,240,1,RGB(48,64,61));
   cv_blit(0,0);
   cv_begin(240,144,GRID_BG);
@@ -45,16 +61,24 @@ static void sequence_render(int full){
   cv_blit(0,28);
   cv_begin(240,68,GRID_BG);
   cv_rect(0,0,240,1,RGB(48,64,61));
-  cv_text(7,5,&FONT_XS,follows_midi()?"MIDI CLOCK":"K1  TEMPO",GRID_MUTED);
-  cv_text(100,5,&FONT_XS,"K2  PATTERN",GRID_MUTED);
-  cv_text(180,5,&FONT_XS,"SEL  MIDI",GRID_MINT);
-  cv_text(180,24,&FONT_XS,external_sync?midi_ports[clock_port+1]:follows_midi()?"WAIT":routes.out?"SEND":"INT",C_WHITE);
+  cv_text(7,5,&FONT_XS,follows_midi()?"MIDI":routes.out?"SEND":"K1 BPM",GRID_MUTED);
+  cv_text(62,5,&FONT_XS,"K2 PAT",GRID_MUTED);
+  cv_text(114,5,&FONT_XS,arp?"K3 ARP":"K3 REC",GRID_MUTED);
+  cv_text(182,5,&FONT_XS,LIVE?"K4 LEN":"SEL MIDI",GRID_MUTED);
   if(follows_midi() && !clock_tempo)cv_text(7,21,&FONT_B,"---",C_WHITE);
   else grid_fig(7,21,external_sync?clock_tempo:mem.tempo,&FONT_B,GRID_MINT);
-  cv_text(41,24,&FONT_XS,"BPM",C_WHITE);
-  grid_fig(100,21,mem.seq+1,&FONT_B,GRID_MINT);
-  cv_text(122,24,&FONT_XS,recording?"LOCKED":"/ 16",GRID_MUTED);
-  cv_text(7,47,&FONT_XS,syn.failed?"SAVE FAILED":recording?"Play notes   REC ends   PLAY loops":playing?(CURRENT_LENGTH?"EDIT sound    PLAY stop    SAVE":"Clock only     PLAY stop"):CURRENT_LENGTH?"PLAY loop    REC replace    SAVE":"REC to start    One key per step",C_WHITE);
+  grid_fig(62,21,mem.seq+1,&FONT_B,C_WHITE);
+  cv_text(114,21,&FONT_B,arp?styles[mem.style]:LIVE?"Real":"Step",GRID_MINT);
+  if(LIVE)grid_fig(182,21,LIMIT,&FONT_B,C_WHITE);
+  else cv_text(182,23,&FONT_XS,external_sync?midi_ports[clock_port+1]:follows_midi()?"WAIT":routes.out?"SEND":"INT",C_WHITE);
+  const char *hint=LIVE?"REC arm   PLAY loop   SEL MIDI":"REC replace    PLAY loop    SAVE";
+  if(playing)hint=CURRENT_LENGTH?"EDIT sound    PLAY stop    SAVE":"Clock only     PLAY stop";
+  if(recording){
+   if(!LIVE)hint="ENV rest   LFO undo   PLAY loop";
+   else if(!capturing())hint=follows_midi()?"Waiting for MIDI clock":"Play a note or ENV for silence";
+   else hint=TAKE.count==32?"Full    REC end    PLAY loop":"REC end    PLAY loop    Auto loop";
+  }
+  cv_text(7,47,&FONT_XS,syn.failed?"SAVE FAILED":hint,C_WHITE);
   cv_blit(0,172);
  }else if(head!=previous && !audio_stats.open){
   if(previous>=0)sequence_cell(previous,head,0);

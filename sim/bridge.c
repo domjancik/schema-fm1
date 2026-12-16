@@ -22,7 +22,7 @@ EXPORT int schema_intro(int t){
  return 1;
 }
 EXPORT const unsigned char *schema_snapshot(void) {
-    static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS];
+    static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS+1];
     const unsigned char header[] = {syn.edit, syn.sel, syn.choice, syn.field,
         syn.slot, syn.mark+1, syn.failed, active(&syn), mem.current, syn.algorithm,
         syn.bank, syn.page, syn.oct+4, syn.mono, syn.g.root, arp, playing, recording};
@@ -31,6 +31,7 @@ EXPORT const unsigned char *schema_snapshot(void) {
     unsigned char *out=snap+18+sizeof(Graph);
     *out++=master_sel;*out++=chain.count;
     memcpy(out,chain.stage,sizeof chain.stage);
+    snap[sizeof snap-1]=LIVE;
     return snap;
 }
 EXPORT void schema_stop(void) {
@@ -90,7 +91,7 @@ EXPORT void schema_grid_demo(int wide){
   chain=(MasterChain){3,{{3,22,38},{6,55,67},{5,48,62}}};
   reset_master();master_sel=1;syn.page=1;dirty_screen=1;
   static const uint8_t riff[]={49,0,56,61,49,0,59,56};
-  memcpy(CURRENT_STEPS,riff,sizeof riff);CURRENT_LENGTH=sizeof riff;
+  memcpy(CURRENT_STEPS,riff,sizeof riff);CURRENT_LENGTH=sizeof riff;TAKE.count=0;
   Patch *second=slot_at(1);second->g.n[0]=make_node(OSC);second->g.n[0].p[1].v=65;
   return;
  }
@@ -209,6 +210,8 @@ EXPORT const char *schema_live_label(void){
  return label?label:property_units(syn.g.n[syn.sel].kind,syn.field,value);
 }
 /* Exercise the audio interrupt independently of the panel and LCD clock. */
+EXPORT int schema_seq_mode(void){return LIVE;}
+EXPORT int schema_seq_count(void){return TAKE.count;}
 EXPORT int schema_seq_head(void){return playhead;}
 EXPORT int schema_seq_phase(void){return step_phase;}
 EXPORT int schema_seq_note(void){return generated;}

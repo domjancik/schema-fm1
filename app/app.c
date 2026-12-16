@@ -20,9 +20,17 @@ typedef struct {
 _Static_assert(sizeof(Memory) <= PLAT_STORE_MAX,
                "settings must fit one journal sector");
 #include "master_types.h"
-static struct { Memory legacy; MasterChain master; uint16_t midi_flags; } settings;
-/* The waiting mask occupies the first of three old padding bytes. */
-_Static_assert(sizeof settings == sizeof(Memory)+16,"preserve master settings layout");
+typedef struct { uint16_t on,off; uint8_t pitch,vel; } TimedNote;
+typedef struct { TimedNote notes[32]; uint8_t count; } Take;
+static struct {
+ Memory legacy;
+ MasterChain master;
+ uint16_t midi_flags;
+ struct { Take slot[16]; uint8_t mode,length; } live;
+} settings;
+enum { OLD_SETTINGS=sizeof(Memory)+16 };
+_Static_assert(__builtin_offsetof(__typeof__(settings),live)==OLD_SETTINGS,"preserve settings prefix");
+_Static_assert(sizeof settings<=PLAT_STORE_MAX,"timed patterns must fit one sector");
 #define mem settings.legacy
 #define chain settings.master
 typedef struct {
@@ -97,7 +105,9 @@ static void transmit(int n, int v) {
                      ((uint32_t)v << 24),
                  TO_USB | TO_BLE);
 }
+#include "take.h"
 static void stop_step(void) {
+  release_take();
   if (generated) {
     note_event(&syn, 80, generated - 1, 0);
     generated = 0;
@@ -105,7 +115,8 @@ static void stop_step(void) {
 }
 static void send_realtime(unsigned status);
 static void transport_off(void) {
-  if(playing || arp)send_realtime(0xfc);
+  if(playing || arp || capturing())send_realtime(0xfc);
+  if(capturing())finish_take();
   stop_step();
   playing = recording = arp = step_no = 0;
   held_arp = 0;
@@ -219,14 +230,23 @@ void app_init(void) {
   transport_off();
   write_pending = 0;
   int loaded=plat_store_load(OBJ_SETTINGS,&settings,sizeof settings);
-  if ((loaded!=sizeof mem && loaded!=sizeof settings) ||
+  if ((loaded!=sizeof mem && loaded!=OLD_SETTINGS && loaded!=sizeof settings) ||
       !memory_ok()) {
+    loaded=0;
     mem = (Memory){0};
     mem.magic = 0x53464d31u;
     mem.tempo = 120;
   }
-  if(loaded!=sizeof settings || !chain_valid(&chain))chain=(MasterChain){1,{{mem.effect,mem.fx,mem.effect==0?100:50}}};
-  read_routes(loaded==sizeof settings?settings.midi_flags:0);
+  if(loaded!=sizeof settings || LIVE>1 || !LIMIT || LIMIT>16){
+    memset(&settings.live,0,sizeof settings.live);
+    LIMIT=16;
+  }
+  for(int i=0;i<16;i++)if(!take_valid(i)){
+    settings.live.slot[i].count=0;
+    mem.lengths[i]=0;
+  }
+  if(loaded<OLD_SETTINGS || !chain_valid(&chain))chain=(MasterChain){1,{{mem.effect,mem.fx,mem.effect==0?100:50}}};
+  read_routes(loaded>=OLD_SETTINGS?settings.midi_flags:0);
   master_sel=0;master_notice=0;reset_master();
   clock_count=clock_tempo=0;
   external_sync = 0;
@@ -288,7 +308,7 @@ void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
 #endif
    for(unsigned pos=0;pos<n;){
     unsigned span=n-pos;
-    if(!follows_midi() && (playing || arp)){
+    if(!follows_midi() && (playing || arp || capturing())){
      if(step_phase>=STEP_PERIOD){
       step_phase-=STEP_PERIOD;
       out_ticks=0;
@@ -297,6 +317,7 @@ void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
      unsigned bpm=mem.tempo;
      if(step_phase+span*bpm>STEP_PERIOD)
       span=(STEP_PERIOD-step_phase+bpm-1)/bpm;
+     if(timed_loop())span=take_span(span,bpm);
      step_phase+=span*bpm;
      /* Six 24-PPQN pulses per step, tied to the same fractional sample
         clock as the synth. Each audio block is shorter than one pulse. */
@@ -304,6 +325,13 @@ void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
       send_realtime(0xf8);
       out_ticks++;
      }
+    }else if(follows_midi() && (timed_loop() || capturing())){
+     /* Interpolate inside each pulse, never run past the next clock. */
+     unsigned bpm=clock_tempo?clock_tempo:mem.tempo;
+     unsigned ceiling=(ticks?ticks:6)*(STEP_PERIOD/6)-1;
+     if(timed_loop())span=take_span(span,bpm);
+     step_phase+=span*bpm;
+     if(step_phase>ceiling)step_phase=ceiling;
     }
 #ifdef PLAT_HOST
     schema_mix_block(&syn,mixed+pos,span,0,0,0);
@@ -337,6 +365,21 @@ void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
   if(peak>audio_stats.peak)audio_stats.peak=peak;
 }
 static void advance_step(void) {
+  if(capturing()){
+    if(step_no){
+      playhead=step_no;
+      step_no=(step_no+1)%CURRENT_LENGTH;
+      return;
+    }
+    /* Open gates already extend to the loop boundary. */
+    recording=0;playing=1;dirty_screen=1;
+  }
+  if(playing && TAKE.count){
+    if(!step_no)release_take();
+    playhead=step_no;
+    step_no=(step_no+1)%CURRENT_LENGTH;
+    return;
+  }
   stop_step();
   if (arp && held_arp) {
     int keys[27], count = 0;
@@ -387,11 +430,14 @@ static void panel_turn(int e, int delta) {
     return;
   }
   if(!syn.edit && syn.page==3){midi_turn(e,delta);return;}
-  if(!syn.edit && syn.page==2 && (e==EN_K1 || e==EN_K2)){
+  if(!syn.edit && syn.page==2 && (e==EN_K1 || e==EN_K2 || (!arp && (e==EN_K3 || e==EN_K4)))){
     if(e==EN_K1 && !follows_midi())mem.tempo=bound(mem.tempo+delta,40,240);
+    if(e==EN_K3 && !recording)LIVE=delta>0;
+    if(e==EN_K4 && !recording && LIVE)LIMIT=bound(LIMIT+delta,1,16);
     if(e==EN_K2 && !recording){
       int target=bound(mem.seq+delta,0,15);
       if(target!=mem.seq){
+        stop_step();
         mem.seq=target;
         if(playing && !CURRENT_LENGTH)transport_off();
         else if(playing){step_no%=CURRENT_LENGTH;playhead=-1;}
@@ -491,6 +537,17 @@ static void panel_buttons(uint32_t b) {
       if(audio_stats.open){voice_cost=(VoiceCostWindow){0};audio_stats.since=plat_xruns();audio_stats.base_clips=audio_stats.clipped;audio_stats.peak=0;audio_stats.last=plat_ms()-250;}
     }
   }
+  if(!syn.edit && syn.page==2 && recording){
+    if(hit&(1u<<B_ENV)){
+      if(!LIVE)step_entry(0);
+      else if(!capturing() && !follows_midi())start_internal_take();
+      return;
+    }
+    if(hit&(1u<<B_LFO)){
+      if(!LIVE && CURRENT_LENGTH)CURRENT_LENGTH--;
+      return;
+    }
+  }
   if(!syn.edit && syn.page==1){
     if(hit&(1u<<B_ENV)){master_insert();return;}
     if(hit&(1u<<B_LFO)){master_remove();return;}
@@ -527,7 +584,7 @@ static void panel_buttons(uint32_t b) {
     if (start){
       syn.page=2;
       audio_stats.open=0;
-      CURRENT_LENGTH=0;
+      if(!LIVE){CURRENT_LENGTH=0;TAKE.count=0;}
     }
   }
   if (hit & (1u << B_PLAY)) {
@@ -633,7 +690,7 @@ static void panel_input(void) {
           edit_hint(msg);
         }
       }
-      if(v)record_note(syn.sent[k]);
+      record_note(k+1,syn.sent[k],v);
       dirty_screen = 1;
     }
   static uint8_t pressure[27];
@@ -657,7 +714,7 @@ static void panel_input(void) {
     receive_message(port,st,x,y);
   }
   if(external_sync && plat_ms()-external_time>600){
-    if(playing || arp)transport_off();
+    if(playing || arp || capturing())transport_off();
     reset_clock_input();
     dirty_screen=1;
   }
@@ -687,6 +744,7 @@ void app_say(const char *a, const char *b) {
 void app_frame(void) {
   panel_input();
   if (write_pending) {
+    if(recording)transport_off();
     Patch *p = slot_at(mem.current);
     int settings_only=!syn.edit && syn.page!=0;
     if(!settings_only){p->g = syn.g;

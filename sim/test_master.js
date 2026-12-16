@@ -37,7 +37,7 @@ console.log('PASS: playback across preset changes, isolated tail peak',peak,'sta
 // The 0.9 settings record ends before the appended MasterChain. Rebuild that
 // prefix from a real save, set its original effect fields, and boot through it.
 const storage=e.web_store(0);
-const oldLength=e.web_store_len(0)-16; // 13-byte chain plus 3 bytes alignment
+const oldLength=640; // Memory before the master chain and MIDI settings
 const legacy=new Uint8Array(e.memory.buffer,storage,oldLength);
 legacy[5]=5;
 legacy[4+3+16+256+353+3]=61;

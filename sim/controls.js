@@ -51,7 +51,7 @@ function preview(){
  }
  requestAnimationFrame(animate);
  const addr=e.schema_live_label(),bytes=new Uint8Array(e.memory.buffer);
- update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),385).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
+ update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),386).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
 }
 const meter=Array.from({length:14},(_,i)=>{const bar=document.createElement('i');bar.style.height=5+i*1.2+'px';$('meter').append(bar);return bar});
 function panelLights(b,k,dim,mid){
@@ -374,8 +374,8 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  }
  if(!edit && s[11]===2){
   $('progress').textContent='SEQUENCER';
-  guide[0]=s[17]?'Enter one note per step':s[16]?'Shape the sound as it loops':'Record a loop';
-  guide[1]=s[17]?'Play up to 16 notes. Press REC to finish or PLAY to loop immediately.':'KNOB1 sets tempo. KNOB2 selects a pattern. REC replaces it. PLAY starts or stops the loop. EDIT and HOME keep it playing. SEL opens MIDI settings. SAVE stores the patterns and tempo.';
+  guide[0]=s[17]?(s[385]?'Record in real time':'Enter a note or a rest'):s[16]?'Shape the sound as it loops':'Record a loop';
+  guide[1]=s[17]?(s[385]?'Play to start, or press ENV to start with silence. With MIDI clock, recording starts on the next pulse. The loop repeats automatically.':'Play a note or press ENV for a rest. LFO undoes the last step. REC ends recording and PLAY loops it.'):'K1 sets tempo. K2 picks a pattern. K3 chooses Step or Real for the next take. '+(s[385]?'K4 sets the length in sixteenths. REC arms up to 32 notes. ':'REC replaces the pattern. ')+'PLAY starts or stops. SEL opens MIDI settings. SAVE stores all patterns.';
  }
  if(picker>=0){
   $('progress').textContent='PREVIEW';

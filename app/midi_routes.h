@@ -29,6 +29,8 @@ static int follows_midi(void){
  return external_sync || routes.source>=CLOCK_USB;
 }
 static void release_input(int source,int hard){
+ if(capturing())for(int i=0;i<TAKE.count;i++)
+  if(owners[i]>=128 && (!source || owners[i]/128==source))close_gate(i);
  for(int i=0;i<12;i++){
   Voice *v=&syn.v[i];
   if(v->source<1 || v->source>48 || (source && source!=v->source))continue;
@@ -48,22 +50,39 @@ static void midi_turn(int e,int delta){
   if(e==EN_K3){src=bound((int)src+delta,0,4);if(src!=CLOCK_INTERNAL)out=0;}
   else {out=bound((int)out+delta,0,3);if(out)src=CLOCK_INTERNAL;}
   if(src==routes.source && out==routes.out)return;
-  if(playing || arp)transport_off();
+  if(playing || arp || capturing())transport_off();
   reset_clock_input();routes.source=src;routes.out=out;
  }
 }
-static void record_note(unsigned stored){
- if(recording && stored && CURRENT_LENGTH<16){
-  CURRENT_STEPS[CURRENT_LENGTH++]=stored;
-  if(CURRENT_LENGTH==16)recording=0;
+static void start_internal_take(void){
+ begin_take();
+ out_ticks=0;
+ send_realtime(0xfa);
+}
+static void record_note(unsigned owner,unsigned stored,unsigned vel){
+ if(!recording)return;
+ if(!LIVE){if(vel && stored)step_entry(stored);return;}
+ if(!capturing()){
+  if(!vel || !stored || follows_midi())return;
+  start_internal_take();
  }
+ for(int i=0;i<TAKE.count;i++)if(owners[i]==owner)close_gate(i);
+ if(!vel || !stored || TAKE.count==32)return;
+ unsigned end=CURRENT_LENGTH*RESOLUTION;
+ unsigned on=position()/UNIT;
+ if(on>=end)return;
+ unsigned i=TAKE.count;
+ owners[i]=owner;
+ TAKE.notes[i]=(TimedNote){on,end,stored-1,vel};
+ TAKE.count++;
+ if(!CURRENT_STEPS[on/RESOLUTION])CURRENT_STEPS[on/RESOLUTION]=stored;
 }
 static void clock_message(int port,int st,int x,int y){
  if(routes.source==CLOCK_INTERNAL || (routes.source>=CLOCK_USB && routes.source!=CLOCK_USB+port))return;
  if(st!=0xf8 && st!=0xfa && st!=0xfb && st!=0xfc && st!=0xf2)return;
  uint32_t now=plat_ms();
  if(external_sync && now-external_time>600){
-  if(playing || arp)transport_off();
+  if(playing || arp || capturing())transport_off();
   reset_clock_input();dirty_screen=1;
  }
  if(external_sync && port!=clock_port)return;
@@ -75,7 +94,10 @@ static void clock_message(int port,int st,int x,int y){
  clock_port=port;external_time=now;external_sync=1;
  if(st==0xf8){
   /* Start and Continue take effect on the following timing clock. */
-  if(playing || arp){
+  if(recording && LIVE && !capturing()){
+   begin_take();ticks=1;
+  }else if(playing || arp || capturing()){
+   step_phase=ticks*(STEP_PERIOD/6);
    if(!ticks)advance_step();
    ticks=(ticks+1)%6;
   }
@@ -88,6 +110,7 @@ static void clock_message(int port,int st,int x,int y){
   resume_step=(x&127)|((y&127)<<7);resume_ticks=0;
   if(playing){stop_step();step_no=resume_step%CURRENT_LENGTH;ticks=0;playhead=-1;}
  }else{
+  if(recording && LIVE && !capturing())return;
   int was_arp=arp;
   if(was_arp){stop_step();step_no=0;ticks=0;}
   else {transport_off();playing=CURRENT_LENGTH!=0;}
@@ -107,7 +130,7 @@ static void receive_message(int port,int st,int x,int y){
  else if(type==176 && (x==120 || x==123))
   release_input(1+port*16+(st&15),x==120);
  else{
-  if(type==144 && y)record_note(x+1);
+  if(type==144 || type==128)record_note(128*(1+port*16+(st&15))+x,x+1,type==144?y:0);
   if(type==160)syn.pressure=y;
   else midi(&syn,port,st,x,y);
  }

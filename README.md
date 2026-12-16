@@ -41,7 +41,12 @@ On **Tune**, turn **KNOB2** for semitones or hold **SEL** as you turn for cents.
 
 ## Build a sound around a loop
 
-Press **SEQ** and choose an empty pattern with **KNOB2**. Press **REC**, play a few notes, then press **PLAY**. Each note takes one sixteenth. Turn **KNOB1** to set the tempo. Press **EDIT** and try moving a filter while the phrase repeats. **HOME** brings back the full keyboard. Press **PLAY** there to stop.
+Press **SEQ**. Set the tempo with **K1**, pick an empty pattern with **K2** and choose how to record with **K3**.
+
+- **Step** — Press **REC**, play a low note, tap **ENV** twice for two rests, then play an octave higher. Press **PLAY** to hear the four steps repeat. **LFO** undoes the last step while recording.
+- **Real** — Set **K4** to 16 for one bar. Press **REC** and play a chord. The first note starts the clock. Lift one finger at a time, leave a gap, then play again. The loop keeps your timing and starts repeating at the end of the bar.
+
+Press **EDIT** and try moving a filter while the phrase repeats. **HOME** brings back the full keyboard. Press **PLAY** there to stop.
 
 To play from a MIDI keyboard or sync a drum machine, press **SEQ**, then **SEL**. Choose which port and channel play the synth, then decide which instrument sets the tempo. [MIDI input and clock](outputs/Guide.md#midi-input-and-clock)
 

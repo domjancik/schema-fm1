@@ -629,7 +629,7 @@ static void note_event(Synth *s, int source, int note, int vel) {
  if(!best)return;
  if(best->fade){if(!same)s->steals++;retire_voice(s,best);}
  memset(best,0,__builtin_offsetof(Voice,fx_ring));
- int input=source==80?49:source;
+ int input=source>=80?49:source;
  best->previous_note=note;
  if((unsigned)input<50){
   if(s->last_key[input])best->previous_note=s->last_key[input]-1;
