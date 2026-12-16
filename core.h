@@ -93,7 +93,7 @@ typedef struct {
   struct {unsigned capture,valid;float value[16][4];} readout;
   Graph g, branch, undo;
   Voice v[12];
-  float layer_signal[4];int layer_index;
+  float layer_signal[4];int layer_index,driver_depth;
   int tempo;
   int voice_limit; uint32_t steals,sheds;float residual;
   int sel, slot, choice, field, mark, edit, oct, algorithm, mono, page, preset,
@@ -453,9 +453,17 @@ static inline __attribute__((always_inline)) float render_value(Synth *s, Voice 
   Node *n = s->g.n + id;
   State *z = v->state + id;
   float p[4];
-  for (int j = 0; j < 4; j++)
-    {Param q=n->p[j];p[j] = j == override ? value : source_id(q)>=9 ?
-      mapped_value(n,j,unit(render_node(s,v,driver_id(q),-1,0))) : node_value(s,n,j);}
+  for(int j=0;j<4;j++){
+    Param q=n->p[j];
+    if(j==override)p[j]=value;
+    else if(source_id(q)<9)p[j]=node_value(s,n,j);
+    else{
+      s->driver_depth++;
+      float signal=render_node(s,v,driver_id(q),-1,0);
+      s->driver_depth--;
+      p[j]=mapped_value(n,j,unit(signal));
+    }
+  }
   if(s->readout.capture){
     memcpy(s->readout.value[id],p,sizeof p);
     s->readout.valid|=1u<<id;
@@ -537,6 +545,9 @@ static inline __attribute__((always_inline)) float render_value(Synth *s, Voice 
       }
     } else
       z->env += (c - z->env) / (1 + 11025 * b * b);
+    /* A leaf ADSR generates a control signal inside a property stack.
+       Never feed a constant into an empty audio branch. */
+    if(!n->count && s->driver_depth)return z->env;
     return x * z->env;
   case FILTER: {
     float f = .004f + .7f * a * a;
@@ -558,14 +569,16 @@ static float render_node(Synth*s,Voice*v,int id,int override,float value){
   }
   return x;
 }
-static int feedback_control(int kind){return kind==MACRO||kind==MIDI||kind==LFO||kind==LAG;}
+static int feedback_control(const Node *n){
+ int kind=n->kind;
+ return (kind==ENV && !n->count)||kind==MACRO||kind==MIDI||kind==LFO||kind==LAG;}
 static void feedback_history(Synth*s){
   int kind=s->g.n[s->sel].kind;
   if(s->fb.scope_id!=s->sel||s->fb.scope_kind!=kind){
     s->fb.cursor=s->fb.points=s->fb.bucket=0;s->fb.sum=0;
     s->fb.scope_id=s->sel;s->fb.scope_kind=kind;
   }
-  unsigned n=feedback_control(kind)?560:7;
+  unsigned n=feedback_control(&s->g.n[s->sel])?560:7;
   s->fb.sum+=s->fb.trace;
   if(++s->fb.bucket==n){
     s->fb.history[s->fb.cursor++ &127]=(int16_t)(32767*limit(s->fb.sum/n));

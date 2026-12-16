@@ -1,3 +1,3 @@
 #pragma once
 /* Public version of the FM-1 port, independent of its USB product identity. */
-#define SCHEMA_VERSION "0.17.0"
+#define SCHEMA_VERSION "0.17.1"

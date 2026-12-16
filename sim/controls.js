@@ -32,7 +32,7 @@ function preview(){
    }
  }
  e.web_master(master);e.web_boot();for(let i=0;i<30;i++)e.web_render(1024);
- if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
+ if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===12?9:gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
  panelLights(e.web_lit_buttons(),e.web_lit_keys(),e.web_dim_keys(),e.schema_mid_keys());
  if(gridDemo===9)showTaps([0,1,2].map(i=>e.schema_ripple(i,-1)));
  const readyFrame=new Uint16Array(e.memory.buffer,e.web_fb(),57600).slice();
@@ -357,6 +357,11 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
   const patch=presetLibrary.entries.find(entry=>entry.slot===s[8]+1);
   $('library-slot').value=patch?String(patch.slot):'';
   if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' '+macroGuide(patch);$('progress').textContent='SLOT '+patch.slot;}
+ }
+ if(gridDemo===12 && edit && (selected.kind===8 || selected.kind===7)){
+  $('progress').textContent='FILTER ENVELOPE';
+  guide[0]=sel===1?'Hold a note and watch Cutoff':'Shape the sweep';
+  guide[1]=sel===1?'The saw brightens as Cutoff rises from 9 to 89, then settles near 28. Tap Map to edit the envelope.':'KNOB1 chooses Attack, Decay, Sustain or Release. Turn KNOB2 to adjust it. Tap Map to return to Cutoff.';
  }
  if(gridDemo===11){
   $('progress').textContent='SEVEN SAWS';

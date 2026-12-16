@@ -35,9 +35,35 @@ static void compare(Synth a){
  if(error>.0001f)fprintf(stderr,"DSP mismatch %g\n",error);
  assert(error<.0001f);
 }
+static void envelope_cutoff(void){
+ Synth s;init(&s,nulltx);s.g=(Graph){0};
+ s.g.n[0]=make_node(FILTER);
+ int osc=attach(&s.g,0,OSC,0);s.g.n[osc].p[1].v=33;
+ int env=free_id(&s.g);
+ Node *e=&s.g.n[env];*e=make_node(ENV);
+ e->p[0].v=10;e->p[1].v=10;e->p[2].v=25;e->p[3].v=10;
+ s.g.n[0].p[0]=(Param){50,9+env,10,90};
+ assert(valid(&s.g));note_event(&s,0,60,127);
+ compare(s);
+ float out[128];
+ schema_mix_block(&s,out,128,0,0,0);
+ float attack=resolved_at(&s,0,0);assert(attack>32 && attack<34);
+ for(int i=0;i<3;i++)schema_mix_block(&s,out,100,0,0,0);
+ assert(resolved_at(&s,0,0)>86);
+ for(int i=0;i<10;i++)schema_mix_block(&s,out,128,0,0,0);
+ assert(fabsf(resolved_at(&s,0,0)-30)<.01f);
+ note_event(&s,0,60,0);schema_mix_block(&s,out,128,0,0,0);
+ assert(resolved_at(&s,0,0)==10);
+ // An attached signal is still multiplied, even when that signal is zero.
+ int source=attach(&s.g,env,MACRO,0);s.mac[0]=0;
+ assert(source>=0);note_event(&s,0,60,127);schema_mix_block(&s,out,128,0,0,0);
+ assert(resolved_at(&s,0,0)==10);
+ puts("PASS: standalone ADSR cutoff attack, decay, sustain, release and connected zero input");
+}
 static uint32_t ticks;
 static uint32_t test_clock(void){ticks+=100;return ticks;}
 int main(int argc,char**argv){
+ envelope_cutoff();
  VoiceCostWindow window={0};
  assert(cost_tenths_percent(window)==-1);
  record_voice_cost(&window,360,1000,1);

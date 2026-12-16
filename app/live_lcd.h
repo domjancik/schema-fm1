@@ -27,7 +27,7 @@ static void feedback_poll(void){
    next.meter[i]=!mode?0:level>decay?level:decay;
  }
  int offset=0;
- if(!feedback_control(kind)&&count>=65){
+ if(!feedback_control(&syn.g.n[id])&&count>=65){
    for(unsigned back=0;back<count-64;back++){
      unsigned pos=cur-64-back;
      if(history[(pos-1)&127]<=0 && history[pos&127]>0){offset=(int)back;break;}
@@ -43,7 +43,7 @@ static void feedback_poll(void){
  if(change)dirty_screen=1;
 }
 static void feedback_scope(int x,int y){
- int control=feedback_control(syn.g.n[syn.sel].kind);
+ int control=feedback_control(&syn.g.n[syn.sel]);
  cv_rect(x,y,82,24,RGB(10,17,17));
  int base=y+(control?21:12);
  cv_line(x+3,base,x+78,base,RGB(56,76,71));

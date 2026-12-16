@@ -49,6 +49,20 @@ EXPORT void schema_audition_fx(int kind){
  dirty_screen=1;
 }
 EXPORT void schema_grid_demo(int wide){
+ if(wide==9){
+  mode(&syn,1);memset(&syn.g,0,sizeof syn.g);
+  Graph*g=&syn.g;g->n[0]=make_node(ENV);
+  g->n[0].p[2].v=94;g->n[0].p[3].v=68;
+  int filter=attach(g,0,FILTER,0),osc=attach(g,filter,OSC,0);
+  g->n[osc].p[1].v=33;
+  g->n[filter].p[1].v=45;
+  syn.sel=filter;syn.field=syn.slot=syn.bank=0;syn.choice=ENV;
+  open_driver();
+  Node*env=g->n+syn.sel;
+  env->p[0].v=56;env->p[1].v=66;env->p[2].v=24;env->p[3].v=54;
+  g->n[filter].p[0].lo=9;g->n[filter].p[0].hi=89;
+  leave_driver();dirty_screen=1;return;
+ }
  if(wide==8){
   /* Seven real saw branches. M1 spreads matched pairs from unison. */
   mode(&syn,1);memset(&syn.g,0,sizeof syn.g);

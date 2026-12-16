@@ -48,7 +48,7 @@ with ZipFile('outputs/FM1-Preset-Set.zip') as bank:
     orbit=json.loads(bank.read('011-Orbit-PWM.json'))['data']
 dest.with_name('Schema-FM1-Orbit.html').write_text(template.replace('const gridDemo=false;', 'const gridDemo=8;').replace('@@ORBIT@@',json.dumps(orbit)),encoding='utf8')
 template=template.replace('@@ORBIT@@','null')
-dest.write_text(template.replace('const gridDemo=false;', "const gridDemo=location.hash==='#supersaw'?11:location.hash==='#glide'?10:false;"),encoding='utf8')
+dest.write_text(template.replace('const gridDemo=false;', "const gridDemo=location.hash==='#cutoff'?12:location.hash==='#supersaw'?11:location.hash==='#glide'?10:false;"),encoding='utf8')
 # Reuse the real front panel, firmware and audio worklet. The header has its own
 # disposable patch storage and keeps the rest of the simulator out of the tab order.
 hero_style = """<style>
