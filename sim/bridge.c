@@ -179,3 +179,15 @@ EXPORT const char *schema_live_label(void){
  const char *label=choice_label_at(&syn.g,syn.sel,syn.field,value);
  return label?label:property_units(syn.g.n[syn.sel].kind,syn.field,value);
 }
+/* Exercise the audio interrupt independently of the panel and LCD clock. */
+EXPORT int schema_seq_head(void){return playhead;}
+EXPORT int schema_seq_phase(void){return step_phase;}
+EXPORT int schema_seq_note(void){return generated;}
+EXPORT void schema_audio_only(unsigned frames){
+ int32_t lr[256];
+ while(frames){
+  unsigned n=frames>128?128:frames;
+  app_render(lr,n,4096);
+  frames-=n;
+ }
+}

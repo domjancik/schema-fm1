@@ -301,6 +301,11 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
   $('library-slot').value=patch?String(patch.slot):'';
   if(patch){guide[0]=patch.name;guide[1]=patch.gesture+' '+macroGuide(patch);$('progress').textContent='SLOT '+patch.slot;}
  }
+ if(!edit && s[11]===2){
+  $('progress').textContent='SEQUENCER';
+  guide[0]=s[17]?'Enter one note per step':s[16]?'Shape the sound as it loops':'Record a loop';
+  guide[1]=s[17]?'Play up to 16 notes. Press REC to finish or PLAY to loop immediately.':'KNOB1 sets tempo. KNOB2 selects a pattern. REC replaces it. PLAY starts or stops the loop. EDIT and HOME keep it playing. SAVE stores the patterns and tempo.';
+ }
  if(picker>=0){
   $('progress').textContent='PREVIEW';
   guide[0]=actions[picker]+' · '+names[choice];

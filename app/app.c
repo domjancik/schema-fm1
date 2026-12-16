@@ -60,7 +60,13 @@ static int bank_ok(int id) {
   }
   return 1;
 }
-static uint32_t buttons_old, keys_old, next_step;
+static uint32_t buttons_old, keys_old;
+/* A sixteenth lasts 44100 * 15 / BPM samples. Carry the fractional
+   remainder through tempo changes, independent of input and LCD work. */
+enum { STEP_PERIOD=44100*15 };
+static unsigned step_phase;
+static volatile int playhead;
+static void advance_step(void);
 static int playing, recording, arp, step_no, generated, dirty_screen,
     write_pending;
 /* UI-only hold gesture. Shortcut presses during the gesture never reach key(). */
@@ -93,6 +99,9 @@ static void transport_off(void) {
   stop_step();
   playing = recording = arp = step_no = 0;
   held_arp = 0;
+  step_phase=STEP_PERIOD;
+  ticks=0;
+  playhead=-1;
 }
 static int map_open,map_choice,unsupported_slot;
 static struct {int pending,node,field;uint32_t started;} map_gesture;
@@ -166,7 +175,7 @@ static void recall_patch(int index) {
 }
 static int memory_ok(void) {
   if (mem.magic != 0x53464d31u || mem.current > 127 || mem.seq > 15 ||
-      mem.tempo < 40 || mem.fx > 100 || mem.effect > 5 || mem.style > 6 ||
+      mem.tempo < 40 || mem.tempo > 240 || mem.fx > 100 || mem.effect > 5 || mem.style > 6 ||
       mem.octave < -4 || mem.octave > 4)
     return 0;
   for (int i = 0; i < 16; i++) {
@@ -249,13 +258,32 @@ void app_render(int32_t *lr, uint32_t frames, uint32_t master) {
   float peak=0;
   for(uint32_t off=0;off<frames;off+=128){
    unsigned n=frames-off;if(n>128)n=128;
-#if defined(PLAT_HOST)
-   schema_mix_block(&syn,mixed,n,0,0,0);
-#else
+#ifndef PLAT_HOST
    uint32_t start=plat_ticks24(),budget=n*240000u/441u;
    unsigned prior_sheds=syn.sheds;
-   int used=schema_mix_block(&syn,mixed,n,plat_ticks24,start,budget*3/4);
+   int used=0;
 #endif
+   for(unsigned pos=0;pos<n;){
+    unsigned span=n-pos;
+    if(!external_sync && (playing || arp)){
+     if(step_phase>=STEP_PERIOD){
+      step_phase-=STEP_PERIOD;
+      advance_step();
+     }
+     unsigned bpm=mem.tempo;
+     if(step_phase+span*bpm>STEP_PERIOD)
+      span=(STEP_PERIOD-step_phase+bpm-1)/bpm;
+     step_phase+=span*bpm;
+    }
+#ifdef PLAT_HOST
+    schema_mix_block(&syn,mixed+pos,span,0,0,0);
+#else
+    /* Both sides of a note boundary share one audio interrupt deadline. */
+    int voices=schema_mix_block(&syn,mixed+pos,span,plat_ticks24,start,budget*3/4);
+    if(voices>used)used=voices;
+#endif
+    pos+=span;
+   }
    for (uint32_t i = 0; i < n; i++) {
     float raw=mixed[i],mag=raw<0?-raw:raw;
     if(mag>peak)peak=mag;
@@ -308,11 +336,12 @@ static void advance_step(void) {
     step_no = (step_no + 1) & 0x3fffffff;
     generated = 1 + bound(53 + keys[idx] + 12 * syn.oct, 0, 127);
   } else if (playing && CURRENT_LENGTH) {
-    generated = CURRENT_STEPS[step_no++ % CURRENT_LENGTH];
+    playhead=step_no;
+    generated=CURRENT_STEPS[step_no];
+    step_no=(step_no+1)%CURRENT_LENGTH;
   }
   if (generated)
     note_event(&syn, 80, generated - 1, 100);
-  dirty_screen = 1;
 }
 static void panel_turn(int e, int delta) {
   if (!delta)
@@ -327,6 +356,18 @@ static void panel_turn(int e, int delta) {
     recall_patch(bound(mem.current + delta, 0, 127));
     return;
   }
+  if(!syn.edit && syn.page==2 && (e==EN_K1 || e==EN_K2)){
+    if(e==EN_K1 && !external_sync)mem.tempo=bound(mem.tempo+delta,40,240);
+    if(e==EN_K2 && !recording){
+      int target=bound(mem.seq+delta,0,15);
+      if(target!=mem.seq){
+        mem.seq=target;
+        if(playing && !CURRENT_LENGTH)transport_off();
+        else if(playing){step_no%=CURRENT_LENGTH;playhead=-1;}
+      }
+    }
+    return;
+  }
   if (!syn.edit && syn.page==1 && !(arp && e==EN_K3)){master_turn(e,delta);return;}
   if (!syn.edit) {
     if (e == EN_ALGO)
@@ -337,11 +378,6 @@ static void panel_turn(int e, int delta) {
       int j = e - EN_K1 + 4 * syn.bank;
       if (arp && e == EN_K3)
         mem.style = bound(mem.style + delta, 0, 6);
-      else if (syn.page == 2 && e == EN_K2) {
-        transport_off();
-        mem.seq = bound(mem.seq + delta, 0, 15);
-      } else if (syn.page == 2 && e == EN_K1)
-        mem.tempo = bound(mem.tempo + delta, 40, 240);
       else{
         syn.mac[j] = bound(syn.mac[j] + delta, 0, 100);
         macro_focus=j+1;macro_at=plat_ms();
@@ -381,6 +417,11 @@ static void panel_turn(int e, int delta) {
   if (e == EN_K4 && available)
     p->hi = bound(p->hi + delta, 0, 100);
 }
+static void panel_mode(int edit){
+  /* Keep source 80 sounding while the physical keys change roles. */
+  if(recording || arp)transport_off();
+  mode(&syn,edit);
+}
 static void panel_buttons(uint32_t b) {
   uint32_t hit = b & ~buttons_old;
   if((buttons_old^b)&(1u<<B_SEL))dirty_screen=1;
@@ -394,15 +435,15 @@ static void panel_buttons(uint32_t b) {
   if(hit && syn.edit)picker.quick=!!(hit&((1u<<B_ENV)|(1u<<B_LFO)));
   if(map_open && (hit&(1u<<B_EDIT))){map_open=0;dirty_screen=1;return;}
   if(hit&(1u<<B_HOME)){map_open=0;
-    help.held=help.map=0;help.hint=0;transport_off();mode(&syn,0);syn.page=0;dirty_screen=1;return;
+    help.held=help.map=0;help.hint=0;panel_mode(0);syn.page=0;dirty_screen=1;return;
   }
   if(hit&ed){
     help.held=1;help.entered=!syn.edit;help.start=plat_ms();help.preview=-1;
-    if(help.entered){transport_off();mode(&syn,1);syn.page=0;edit_hint("Left 12 keys edit. Hold EDIT for map");}
+    if(help.entered){panel_mode(1);syn.page=0;edit_hint("Left 12 keys edit. Hold EDIT for map");}
   }
   if(help.held && (b&ed) && !help.map && plat_ms()-help.start>=320){help.map=1;dirty_screen=1;}
   if(help.held && !(b&ed)){
-    if(!help.entered && !help.map){transport_off();mode(&syn,0);syn.page=0;}
+    if(!help.entered && !help.map){panel_mode(0);syn.page=0;}
     help.held=help.map=0;help.hint=0;dirty_screen=1;
     if(help.entered)edit_hint("Left 12 keys edit. Hold EDIT for map");
   }
@@ -413,7 +454,7 @@ static void panel_buttons(uint32_t b) {
   syn.oct = bound(
       syn.oct + !!(hit & (1u << B_OCTUP)) - !!(hit & (1u << B_OCTDN)), -4, 4);
   if (hit & (1u << B_SAVE)){
-    if(unsupported_slot && (syn.edit || syn.page!=1))edit_hint("Choose a writable preset");
+    if(unsupported_slot && (syn.edit || syn.page==0))edit_hint("Choose a writable preset");
     else write_pending=1;
   }
   if(hit&(1u<<B_GLO)){
@@ -437,27 +478,31 @@ static void panel_buttons(uint32_t b) {
   if (syn.edit){if(hit&(1u<<B_FX)){int next=(syn.fb.mode+2)%3;memset(&syn.fb,0,sizeof syn.fb);syn.fb.mode=next;}grid_navigate(hit);return;}
   if (hit & (1u << B_FX))
     syn.page = syn.page == 1 ? 0 : 1;
-  if (hit & (1u << B_SEQ))
+  if (hit & (1u << B_SEQ)){
     syn.page = syn.page == 2 ? 0 : 2;
+    if(syn.page==2)audio_stats.open=0;
+  }
   if (hit & (1u << B_ARP)) {
     int start = !arp;
     transport_off();
     release_keys(&syn);
     arp = start;
-    next_step = plat_ms();
   }
   if (hit & (1u << B_REC)) {
     int start = !recording;
     transport_off();
     recording = start;
-    if (start)
-      CURRENT_LENGTH = 0;
+    if (start){
+      syn.page=2;
+      audio_stats.open=0;
+      CURRENT_LENGTH=0;
+    }
   }
   if (hit & (1u << B_PLAY)) {
     int start = !playing;
     transport_off();
     playing = start && CURRENT_LENGTH;
-    next_step = plat_ms();
+    if(!CURRENT_LENGTH)syn.page=2;
   }
 }
 /* Steady command groups, with the bright layer reserved for live actions. */
@@ -555,8 +600,10 @@ static void panel_input(void) {
           edit_hint(msg);
         }
       }
-      if (recording && v && CURRENT_LENGTH < 16)
+      if (recording && v && syn.sent[k] && CURRENT_LENGTH < 16){
         CURRENT_STEPS[CURRENT_LENGTH++] = syn.sent[k];
+        if(CURRENT_LENGTH==16)recording=0;
+      }
       dirty_screen = 1;
     }
   static uint8_t pressure[27];
@@ -581,8 +628,9 @@ static void panel_input(void) {
     if ((st & 240) == 192 && x < 128)
       recall_patch(x);
     else if (st == 248) {
+      unsigned old_tempo=clock_tempo;
       measure_clock(plat_ms());
-      if(!external_sync)dirty_screen=1;
+      if(!external_sync || old_tempo!=clock_tempo)dirty_screen=1;
       external_time = plat_ms();
       external_sync = 1;
       if ((playing || arp) && ++ticks >= 6) {
@@ -600,7 +648,6 @@ static void panel_input(void) {
       external_sync = 1;
       if (playing)
         advance_step();
-      next_step = plat_ms();
     } else if ((st & 240) == 176 && (x == 120 || x == 123))
       app_panic();
     else
@@ -613,10 +660,6 @@ static void panel_input(void) {
     external_sync = 0;
     transport_off();
     dirty_screen = 1;
-  }
-  if (!external_sync && (playing || arp) && (int32_t)(now - next_step) >= 0) {
-    advance_step();
-    next_step = now + 15000u / mem.tempo;
   }
   plat_unlock(f);
   panel_lights(btn,keys);
@@ -633,6 +676,7 @@ void app_ui_init(void) {
 #include "branding.h"
 #include "live_lcd.h"
 #include "grid_lcd.h"
+#include "sequence_lcd.h"
 #include "audio_stats.h"
 void app_say(const char *a, const char *b) {
   cv_begin(240, 40, C_BLACK);
@@ -644,8 +688,8 @@ void app_frame(void) {
   panel_input();
   if (write_pending) {
     Patch *p = slot_at(mem.current);
-    int master_only=!syn.edit && syn.page==1;
-    if(!master_only){p->g = syn.g;
+    int settings_only=!syn.edit && syn.page!=0;
+    if(!settings_only){p->g = syn.g;
     p->algo = syn.algorithm;
     memcpy(p->mac, syn.mac, 8);
     }
@@ -654,7 +698,7 @@ void app_frame(void) {
     mem.mono = syn.mono;
     int b = mem.current / 8;
     syn.failed =
-        (!master_only && plat_store_save(OBJ_BANK + b, &banks[b], sizeof banks[b]) != 0) ||
+        (!settings_only && plat_store_save(OBJ_BANK + b, &banks[b], sizeof banks[b]) != 0) ||
         plat_store_save(OBJ_SETTINGS, &settings, sizeof settings) != 0;
     write_pending = 0;
     dirty_screen = 1;
@@ -677,7 +721,9 @@ void app_frame(void) {
     boot_pending=0;
   }
   int full=dirty_screen;dirty_screen=0;
-  if(!syn.edit && syn.page==1){
+  if(!syn.edit && syn.page==2){
+    sequence_render(full);
+  }else if(!syn.edit && syn.page==1){
     if(full || (fx_view.pending && !audio_stats.open && plat_ms()-fx_view.last>=16))
       master_grid(full);
   }else {

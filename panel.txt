@@ -10,8 +10,10 @@ expect gates 0
 expect midi_out 2
 key 7 up
 tapkey 0
+turn ALGO 1
+tapkey 0
 expect kind 9
-turn ALGO -7
+tapkey 1
 tapkey 1
 expect kind 2
 tapkey 6
@@ -40,6 +42,15 @@ tapkey 5
 tap REC
 tap PLAY
 wait 200
+expect running 1
+tap HOME
+expect running 1
+tap EDIT
+turn K2 3
+wait 300
+expect running 1
+expect gates 1
+tap EDIT
 expect running 1
 tap PLAY
 expect gates 0

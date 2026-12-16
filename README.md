@@ -33,6 +33,10 @@ To share a signal across several parameters, put it in a layer. [Folded Brass](P
 
 [Play Ripple Triad in your browser](https://schema-sound-1.vercel.app/Schema-FM1-Ripple.html). One key plays a root, a fifth and an octave in quick succession. Drag the fifth and octave past each other to change their order. **Lag** reads earlier points on the same envelope. **Wait** starts a whole branch later, including its own oscillator and envelope. [Explore all five timing patches](PRESETS.md#timing-presets).
 
+## Build a sound around a loop
+
+Press **SEQ** and choose an empty pattern with **KNOB2**. Press **REC**, play a few notes, then press **PLAY**. Each note takes one sixteenth. Turn **KNOB1** to set the tempo. Press **EDIT** and try moving a filter while the phrase repeats. **HOME** brings back the full keyboard. Press **PLAY** there to stop.
+
 ## Delay on one sound or the whole mix
 
 A delay inside a branch repeats only that branch. A delay in the [master stack](https://schema-sound-1.vercel.app/Schema-FM1-Master.html) processes the full mix. Switching presets leaves the master effects running, so the delay can finish repeating notes from the previous preset.

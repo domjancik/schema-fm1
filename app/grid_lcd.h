@@ -413,18 +413,13 @@ static void grid_render(int full){
  }else{
   if(macro_focus && !syn.page)macro_readout(macro_focus);
   else{
-  cv_text(7,4,&FONT_B,syn.page==1?effects[mem.effect]:syn.page==2?"Sequence":arp?styles[mem.style]:"FM algorithm",C_WHITE);
-  grid_fig(115,4,syn.page==1?mem.fx:syn.page==2?mem.seq+1:syn.algorithm+1,&FONT_B,GRID_MINT);
+  cv_text(7,4,&FONT_B,arp?styles[mem.style]:"FM algorithm",C_WHITE);
+  grid_fig(115,4,syn.algorithm+1,&FONT_B,GRID_MINT);
   cv_text(155,4,&FONT_XS,syn.mono?"MONO":"POLY",GRID_MUTED);
   }
-  if(syn.page==2){
-   cv_text(7,24,&FONT_XS,"K1 TEMPO",GRID_MUTED);grid_fig(68,22,mem.tempo,&FONT_B,GRID_MINT);
-   cv_text(96,24,&FONT_XS,"BPM",GRID_MUTED);cv_text(146,24,&FONT_XS,external_sync?"CLOCK MIDI":"CLOCK INT",C_WHITE);
-  }else{
   cv_text(7,25,&FONT_XS,syn.bank?"M5-8":"M1-4",GRID_MUTED);
   for(int j=0;j<4;j++)grid_fig(51+42*j,24,syn.mac[4*syn.bank+j],&FONT_B,C_WHITE);
-  }
-  cv_text(7,49,&FONT_XS,syn.failed?"SAVE FAILED":recording?"RECORD":playing?"SEQUENCE PLAY":arp?"ARP ON":"EDIT   STACK",GRID_MINT);
+  cv_text(7,49,&FONT_XS,syn.failed?"SAVE FAILED":recording?"RECORD":playing?"PLAYING   SEQ > BPM":arp?"ARP ON":"SEQ   NOTES / BPM",GRID_MINT);
   if(syn.fb.mode==2)feedback_scope(151,42);else {cv_text(163,49,&FONT_XS,"BPM",GRID_MUTED);grid_fig(202,49,mem.tempo,&FONT_XS,C_WHITE);}
  }
  brand_grid_blit(172);
