@@ -158,6 +158,6 @@ static void master_grid(int full){
  cv_text(5,34,&FONT_XS,"ENV insert   LFO delete   K4 move",C_WHITE);
  if(chain.waiting && !master_notice)
   cv_text(5,50,&FONT_XS,"Free 8 KiB: set a time FX mix to 0",RGB(255,184,91));
- else cv_text(5,50,&FONT_XS,master_notice?master_notice:"SELECT stage   SAVE chain   FX back",GRID_MINT);
+ else cv_text(5,50,&FONT_XS,master_notice?master_notice:trial.active?"SELECT stage    FX back":"SELECT stage   SAVE chain   FX back",GRID_MINT);
  cv_blit(0,172);
 }

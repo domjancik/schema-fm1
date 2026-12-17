@@ -2,18 +2,20 @@
 
 ## Learn on the FM-1
 
-Hold **GLO** for half a second on the synth or simulator. From HOME the guide starts with the controls. From EDIT it looks at the selected block, mapping or pending preview. From FX, SEQ or MIDI it opens a lesson for that screen. Reopen it in the same context to resume where you left off.
+Hold **GLO** and turn **K1** to open Practice. Choose one of 24 exercises with **SELECT** or jump four at a time with **ALGORITHM**. Press **PLAY** to begin. The prompt above the grid and the lit controls show what to do next. Stop playback, ARP or recording and close any picker or Map preview before starting.
 
-- Turn **SELECT** for another lesson. **ALGORITHM** jumps chapters. Tap **SEL** for the index, browse with SELECT and tap SEL to read.
-- Press one of the left 12 keys to learn its editing command. The keyboard diagram and key light show the shortcut. Press **EDIT** for the grid, **ENV** for a filter sweep, **LFO** for a pulse or **SAVE** to learn what gets stored.
-- Tap **GLO** or **HOME** to return, then try the steps. The guide leaves the patch, pending edits and playback in place. The right 15 keys play unless recording. An active recording keeps running, including incoming MIDI. Close the guide to operate transport or make edits.
-- A short **GLO** press outside the guide still shows audio stats. Hold **EDIT** for the compact shortcut map.
+Each exercise has its own temporary sound, patterns, tempo and master FX. When the prompts end, keep playing and editing freely. **HOME** gives you the full keyboard. **EDIT** returns to the grid. Saving is disabled. The preset dial is available in *Switch over a loop*. You can rehearse clock settings without sending or following MIDI clock.
 
-### Hands-on practice
+Press **GLO** at any time to discard the exercise and return to your original patch, including unsaved edits, patterns and settings.
 
-Hold **GLO**, turn **K1** to open Practice, then turn **SELECT** and press **PLAY**. Follow the prompt above the live grid. The lit controls show the next action. You can play the right-hand keys throughout. **GLO** ends practice and restores your patch, including unsaved edits. Stop playback, ARP or recording and finish any open picker or Map preview before starting. Practice uses a temporary patch and disables saving.
+#### Pick something to try
 
-After the last step, the grid unlocks automatically. Keep editing the sound, try another mapping or press **HOME** for the full keyboard. Tap **SEL** there to play the macros. **EDIT** returns to the grid. **GLO** discards the practice edits and restores your original patch. Preset switching, transport and global FX stay disabled during practice.
+- [Step sequencer](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-5) builds a riff with rests. Change its tempo, then retune the oscillator as the riff loops. In [Real-time recording](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-6), your first chord starts a three-beat take.
+- [Build master FX](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-7) starts with a dry loop. Add delay and reverb, swap their order and stop the notes to hear the difference. [Free an FX buffer](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-9) shows how to bring an inactive effect back. [Switch over a loop](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-24) changes the sound while the delay keeps playing.
+- [Drive from L1](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-8) turns the first layer into a silent LFO. Map it to the second oscillator’s level and set the range. [Share an envelope](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-22) uses one ADSR to open a filter and fade in an oscillator together.
+- Try [mapping vibrato speed](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-13), [moving a branch](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-20), [playing with velocity](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-21) or [routing MIDI and clock](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-19).
+
+#### First sounds
 
 Hold a right-hand note while you turn the highlighted knob. The lesson waits for the target and stops there even if you turn quickly.
 

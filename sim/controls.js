@@ -6,6 +6,7 @@ const fields=['','Index Ratio Feedback Decay','Tune Wave Width Level','Rate Dept
 const ctx=$('lcd').getContext('2d'),pixels=ctx.createImageData(240,240);
 const panelOnly=false;
 const gridDemo=false;
+const lesson=gridDemo===13?Math.max(0,(Number(location.hash.split('-')[1])||1)-1):0;
 const timingBank=null;
 const orbit=@@ORBIT@@;
 const presetLibrary=null;
@@ -32,7 +33,7 @@ function preview(){
    }
  }
  e.web_master(master);e.web_boot();for(let i=0;i<30;i++)e.web_render(1024);
- if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===13?10:gridDemo===12?9:gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
+ if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===13?10+lesson:gridDemo===12?9:gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
  panelLights(e.web_lit_buttons(),e.web_lit_keys(),e.web_dim_keys(),e.schema_mid_keys());
  if(gridDemo===9)showTaps([0,1,2].map(i=>e.schema_ripple(i,-1)));
  const readyFrame=new Uint16Array(e.memory.buffer,e.web_fb(),57600).slice();
@@ -51,7 +52,7 @@ function preview(){
  }
  requestAnimationFrame(animate);
  const addr=e.schema_live_label(),bytes=new Uint8Array(e.memory.buffer);
- update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),390).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
+ update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),390).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number(),-1,e.schema_prompt()?String.fromCharCode(...bytes.slice(e.schema_prompt(),bytes.indexOf(0,e.schema_prompt()))):'')
 }
 const meter=Array.from({length:14},(_,i)=>{const bar=document.createElement('i');bar.style.height=5+i*1.2+'px';$('meter').append(bar);return bar});
 function panelLights(b,k,dim,mid){
@@ -135,7 +136,7 @@ async function start(){
   await ac.resume();
   const url='data:text/javascript;charset=utf-8,'+encodeURIComponent(processor);
   await ac.audioWorklet.addModule(url);
-  node=new AudioWorkletNode(ac,'schema',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module:mod,storage,master,demo:gridDemo,orbit}});
+  node=new AudioWorkletNode(ac,'schema',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module:mod,storage,master,demo:gridDemo,lesson,orbit}});
   node.onprocessorerror=()=>status('Audio processor stopped. Reload the simulator to restart.',true);
   gain=ac.createGain();node.connect(gain).connect(ac.destination);node.port.onmessage=frame;
   $('sound').textContent='Mute audio';$('sound').classList.add('on')
@@ -405,16 +406,19 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1,prompt){
   const knob=i=>glow(Object.values(P.knobs).find(k=>k.label.startsWith(['SELECT','ALGO','PRESET','KNOB1','KNOB2','KNOB3','KNOB4'][i]))?.g);
   $('progress').textContent=practice?'PRACTICE   /   '+practice:'PRACTICE';
   guide[0]=prompt||'Mix two oscillators';
-  guide[1]=practice?'Follow the lit controls. The sound is temporary. Press GLO at any point to restore your patch.':'Turn SELECT to choose a lesson. Press PLAY to begin on a temporary patch.';
+  guide[1]=practice?'Follow the lit controls. The sound is temporary. Press GLO at any point to restore your patch.':'Turn SELECT to choose a lesson. ALGORITHM skips four. PLAY starts a temporary session with its own patterns and master FX.';
   if(!practice){knob(0);button(10)}
   else if(a<14)button(a);
   else if(a>=20&&a<32)glow(P.keys[a-20].g);
   else if(a>=40&&a<47)knob(a-40);
   else if(a===60)glow(P.keys[14].g);
+  else if(a===64||a===65)[12,16,19].forEach(i=>glow(P.keys[i].g));
+  else if(a===66){button(1);knob(4)}
+  else if(a===67){button(1);glow(P.keys[10].g)}
   else if(a===61){
    $('progress').textContent='LESSON COMPLETE';
-   guide[0]=edit?'Keep editing this sound':'Play your new patch';
-   guide[1]=(edit?'Try another block, change a mapping or press HOME to play all 27 keys.':'Press EDIT to change the grid or SEL to see the macros.')+' This patch is temporary. GLO restores your original sound.';
+   guide[0]=edit?'Keep editing this sound':s[11]===1?'Explore the master chain':s[11]===2?'Record another loop':'Play your new patch';
+   guide[1]=(edit?'Try another block, change a mapping or press HOME to play all 27 keys.':s[11]===1?'Use ENV to add a stage or LFO to remove it.':s[11]===2?'REC starts a new take. K3 changes mode.':'Try SEQ, FX or EDIT.')+' GLO restores your sound, patterns and FX.';
   }
   else if(a===62||a===63){button(1);if(a===62)button(9);else knob(0)}
  }

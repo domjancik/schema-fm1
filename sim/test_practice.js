@@ -10,7 +10,7 @@ function state(){return new Uint8Array(e.memory.buffer,e.schema_snapshot(),390).
 tick(55);e.schema_grid_demo(8);tick();turn(4,2);
 const saved=state(),writes=e.web_store_writes();
 function begin(index){
- e.web_buttons(32);tick(35);e.web_buttons(0);tick();turn(3,1);turn(0,-8);turn(0,index);
+ e.web_buttons(32);tick(35);e.web_buttons(0);tick();turn(3,1);turn(0,-32);turn(0,index);
  a.equal(state()[387],index+1);button(1024);a.equal(state()[388],1);
  button(128);turn(2,5);a.equal(e.web_store_writes(),writes);
 }
@@ -60,7 +60,10 @@ function done(){
  e.web_keys(1);tick();a.equal(state()[7],1);e.web_keys(0);tick();
  button(2);a.equal(state()[11],4);turn(3,12);button(2);
  turn(2,1);turn(1,1);button(8192);
- for(const b of [128,256,512,1024,2048,1])button(b);
+ button(128);button(512);a.equal(state()[11],2);
+ button(2048);key(13);button(4);button(1024);a.equal(state()[16],1);
+ button(1);a.equal(state()[11],1);button(4);turn(3,25);
+ button(1024);button(64);
  a.equal(state()[8],original[8]);a.equal(state()[11],0);
  a.deepEqual(Array.from(state().slice(15,18)),[0,0,0]);
  button(16);a.equal(state()[0],1);

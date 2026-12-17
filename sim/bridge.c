@@ -41,9 +41,14 @@ EXPORT const unsigned char *schema_snapshot(void) {
 EXPORT const char *schema_prompt(void){
  return trial.active?cue()->prompt:trial.menu?courses[trial.course].name:0;
 }
+EXPORT int schema_practice_count(void){return COURSE_COUNT;}
+EXPORT int schema_tempo(void){return mem.tempo;}
+EXPORT int schema_length(void){return CURRENT_LENGTH;}
+EXPORT int schema_routes(void){return packed_routes();}
 EXPORT int schema_guide_count(void){return G_COUNT;}
 EXPORT int schema_guide_index(void){return guide.index;}
 EXPORT const char*schema_guide_overflow(void){
+ for(int i=0;i<COURSE_COUNT;i++)if(text_w(&FONT_B,courses[i].name)>190)return courses[i].name;
  for(int i=0;i<COURSE_COUNT;i++)for(int j=0;j<courses[i].count;j++){
   const char*t=courses[i].cues[j].prompt;
   if(text_w(&FONT_XS,t)>212)return t;
@@ -71,7 +76,8 @@ EXPORT void schema_audition_fx(int kind){
  dirty_screen=1;
 }
 EXPORT void schema_grid_demo(int wide){
- if(wide==10){
+ if(wide>=10){
+  trial.course=bound(wide-10,0,COURSE_COUNT-1);
   boot_pending=0;guide.opened=guide.redraw=trial.menu=1;return;
  }
  if(wide==9){

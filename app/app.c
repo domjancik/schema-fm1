@@ -207,6 +207,8 @@ static void recall_patch(int index) {
   if(syn.page==MACRO_PAGE)perf_first();
 }
 static int boot_pending;
+static int practice_clock_muted;
+static void panel_buttons(uint32_t);
 #include "midi_routes.h"
 static void panel_mode(int);
 static void panel_turn(int,int);
@@ -229,6 +231,7 @@ static int memory_ok(void) {
   return 1;
 }
 void app_init(void) {
+  practice_clock_muted=0;
   trial.active=trial.menu=trial.blocked=trial.course=0;
   guide=(struct Guide){0};perf.tap=0;
   memset(&picker,0,sizeof picker);
@@ -433,7 +436,7 @@ static void panel_turn(int e, int delta) {
   if(e!=EN_SELECT || syn.mark<0)help.hint=0;
   syn.failed = 0;
   if (e == EN_PRESET) {
-    if(trial.active)return;
+    if(trial.active && courses[trial.course].cues!=change_course)return;
     recall_patch(bound(mem.current + delta, 0, 127));
     return;
   }
@@ -506,12 +509,8 @@ static void panel_mode(int edit){
 }
 static void panel_buttons(uint32_t b) {
   uint32_t hit = b & ~buttons_old;
-  /* Practice owns a temporary patch. Keep the editor's navigation keys,
-     but never route them to global FX, transport or persistent storage. */
-  if(trial.active){
-    hit&=~(1u<<B_SAVE);
-    if(!syn.edit)hit&=~((1u<<B_FX)|(1u<<B_SEQ)|(1u<<B_ARP)|(1u<<B_PLAY)|(1u<<B_REC));
-  }
+  /* Practice edits a temporary session, never the player's journal. */
+  if(trial.active)hit&=~(1u<<B_SAVE);
   if((buttons_old^b)&(1u<<B_SEL))dirty_screen=1;
   if((hit&(1u<<B_SEL)) && !syn.edit && (syn.page==0 || syn.page==MACRO_PAGE))perf.tap=1;
   if(hit&~(1u<<B_SEL))perf.tap=0;
@@ -625,10 +624,11 @@ static void panel_lights(uint32_t btn,uint32_t keys){
  else if(trial.active){
   int a=cue()->action;
   if(a<NB)b|=1u<<a;
-  if(a==T_LAYER || a==T_SWITCH)b|=1u<<B_SEL;
+  if(a==T_LAYER || a==T_SWITCH || a==T_REMAP || a==T_FINE)b|=1u<<B_SEL;
+  if(a==T_REMAP)keys|=1u<<10;
   if(a==T_LAYER)b|=1u<<B_SEQ;
   if(a>=T_KEY && a<T_KEY+12)keys|=1u<<(a-T_KEY);
-  plat_leds(b,keys);plat_lights_mid(0,a==T_NOTE?0x7fff000u:0);return;
+  plat_leds(b,keys);plat_lights_mid(0,(a==T_NOTE || a==T_CHORD || a==T_CAPTURE)?0x7fff000u:0);return;
  }
  if(guide.opened){
   int k=lessons[guide.page].key;
@@ -669,6 +669,7 @@ static void panel_input(void) {
   if(practicing)trial_button(btn);
   int reading=practicing || (!trial.active && guide_buttons(btn));
   if(!reading)panel_buttons(btn);
+  if(trial.active && cue()->action==T_CAPTURE && playing && !recording)trial_next();
   for (int e = 0; e < NE; e++) {
     int delta=plat_enc(e);
     if(delta)boot_pending=0;
@@ -762,7 +763,7 @@ static void panel_input(void) {
   keys_old = keys;
   for (int i = 0; i < 32 && plat_midi_in(&pkt, &port); i++) {
     int st = (pkt >> 8) & 255, x = (pkt >> 16) & 127, y = (pkt >> 24) & 127;
-    if(!trial.active || (st&240)==128 || (st&240)==144)receive_message(port,st,x,y);
+    if(!trial.active || (!recording && ((st&240)==128 || (st&240)==144)))receive_message(port,st,x,y);
   }
   if(external_sync && plat_ms()-external_time>600){
     if(playing || arp || capturing())transport_off();

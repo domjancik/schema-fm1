@@ -12,6 +12,8 @@ Imagine a bright FM bell over a low bass note. Put a delay below the mixer and b
 
 [Try a hands-on lesson](https://schema-sound-1.vercel.app/Schema-FM1.html#learn). Start with one saw, mix in a second oscillator an octave higher, then balance them by ear. On the FM-1, hold **GLO**, turn **K1**, choose a lesson with **SELECT** and press **PLAY**. Press **GLO** to leave the temporary sound and return to your patch.
 
+The 24 exercises include [recording a loop](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-6), [reordering delay and reverb](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-7) and [using one layer’s envelope to control both volume and brightness in another](https://schema-sound-1.vercel.app/Schema-FM1.html#learn-22). After the last prompt, the controls unlock so you can keep experimenting.
+
 **Tap SEL on HOME** to see all eight macros. The four with a mint edge follow K1 to K4. Turn SELECT to switch groups. Turn ALGORITHM to follow a macro through its targets and press EDIT to jump to one.
 
 **Hold GLO to open the built-in guide.** Try the second key from the left for a lesson on mixing two sounds, or press ENV to learn how to sweep a filter. Turn SELECT to browse, tap SEL for the index and press GLO to get back to your patch.

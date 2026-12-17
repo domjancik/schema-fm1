@@ -43,7 +43,8 @@ static void guide_jump(int page){
 }
 static void guide_turn(int encoder,int delta){
  if(!delta)return;
- if(encoder==EN_K1 || (trial.menu && encoder==EN_SELECT)){
+ if(encoder==EN_K1 || (trial.menu && (encoder==EN_SELECT || encoder==EN_ALGO))){
+  if(encoder==EN_ALGO)delta*=4;
   if(trial.menu)trial.course=bound(trial.course+delta,0,COURSE_COUNT-1);
   trial.menu=1;trial.blocked=0;guide.redraw=1;return;
  }

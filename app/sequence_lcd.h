@@ -78,6 +78,7 @@ static void sequence_render(int full){
    else if(!capturing())hint=follows_midi()?"Waiting for MIDI clock":"Play a note or ENV for silence";
    else hint=TAKE.count==32?"Full    REC end    PLAY loop":"REC end    PLAY loop    Auto loop";
   }
+  if(trial.active && !recording)hint=playing?"EDIT sound    PLAY stop":"REC record    PLAY loop    SEL MIDI";
   cv_text(7,47,&FONT_XS,syn.failed?"SAVE FAILED":hint,C_WHITE);
   cv_blit(0,172);
  }else if(head!=previous && !audio_stats.open){
@@ -112,7 +113,7 @@ static void midi_render(void){
   grid_fig(161,5,follows_midi()?clock_tempo:mem.tempo,&FONT_B,C_WHITE);
   cv_text(196,7,&FONT_XS,"BPM",GRID_MUTED);
  }
- cv_text(8,26,&FONT_XS,routes.out?"PLAY sends Start, clock and Stop":routes.source==CLOCK_AUTO?"Auto follows the first clock":follows_midi()?"Start from the external device":"External clock ignored",C_WHITE);
- cv_text(8,47,&FONT_XS,syn.failed?"SAVE FAILED":"SAVE settings    HOME sound",GRID_MINT);
+ cv_text(8,26,&FONT_XS,trial.active?"Practice: clock I/O is muted":routes.out?"PLAY sends Start, clock and Stop":routes.source==CLOCK_AUTO?"Auto follows the first clock":follows_midi()?"Start from the external device":"External clock ignored",C_WHITE);
+ cv_text(8,47,&FONT_XS,trial.active?"SEL  sequence   HOME  play":syn.failed?"SAVE FAILED":"SAVE settings    HOME sound",GRID_MINT);
  cv_blit(0,172);
 }

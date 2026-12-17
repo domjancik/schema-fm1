@@ -18,7 +18,7 @@ static unsigned packed_routes(void){
  return (5u<<13)|routes.input|(routes.channel<<3)|(routes.source<<8)|(routes.out<<11);
 }
 static void send_realtime(unsigned status){
- if(routes.out)plat_midi_send((status<<8)|15u,
+ if(routes.out && !practice_clock_muted)plat_midi_send((status<<8)|15u,
     ((routes.out&1)?TO_USB:0)|((routes.out&2)?TO_BLE:0));
 }
 static void reset_clock_input(void){

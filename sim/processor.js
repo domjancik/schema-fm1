@@ -20,7 +20,7 @@ class Firmware extends AudioWorkletProcessor {
     if(options.processorOptions.orbit){
       new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(options.processorOptions.orbit);
       e.schema_orbit_demo();
-    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===13?10:options.processorOptions.demo===12?9:options.processorOptions.demo===11?8:options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
+    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===13?10+options.processorOptions.lesson:options.processorOptions.demo===12?9:options.processorOptions.demo===11?8:options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
     this.ripple=options.processorOptions.demo===9;
     this.pending=[]; this.wait=0;this.frames=0;this.peak=0;
     this.writes=e.web_store_writes();
