@@ -9,6 +9,7 @@ static int guide_context(void){
  if(picker.active)return G_Picker;
  if(map_open)return G_Range;
  if(!syn.edit){
+  if(syn.page==MACRO_PAGE)return G_Perform;
   if(syn.page==1)return G_Fx;
   if(syn.page==2)return recording?(LIVE?G_Real:G_Step):G_Seq;
   if(syn.page==3)return G_Midi;

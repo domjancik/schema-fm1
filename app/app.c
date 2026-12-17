@@ -185,6 +185,7 @@ static void map_key(int down,int sel_held){
  }
  dirty_screen=1;
 }
+#include "performance.h"
 static void recall_patch(int index) {
  pick_finish(0);
  map_gesture.pending=0;
@@ -203,6 +204,7 @@ static void recall_patch(int index) {
   syn.mark = -1;
   memset(&syn.undo, 0, sizeof syn.undo);
   mem.current = index;
+  if(syn.page==MACRO_PAGE)perf_first();
 }
 static int boot_pending;
 #include "midi_routes.h"
@@ -225,7 +227,7 @@ static int memory_ok(void) {
   return 1;
 }
 void app_init(void) {
-  guide=(struct Guide){0};
+  guide=(struct Guide){0};perf.tap=0;
   memset(&picker,0,sizeof picker);
   init(&syn, transmit);syn.fb.mode=2;
   buttons_old = keys_old = 0;memset(&help,0,sizeof help);help.preview=-1;
@@ -431,6 +433,7 @@ static void panel_turn(int e, int delta) {
     recall_patch(bound(mem.current + delta, 0, 127));
     return;
   }
+  if(!syn.edit && syn.page==MACRO_PAGE){perf_turn(e,delta);return;}
   if(!syn.edit && syn.page==3){midi_turn(e,delta);return;}
   if(!syn.edit && syn.page==2 && (e==EN_K1 || e==EN_K2 || (!arp && (e==EN_K3 || e==EN_K4)))){
     if(e==EN_K1 && !follows_midi())mem.tempo=bound(mem.tempo+delta,40,240);
@@ -500,6 +503,14 @@ static void panel_mode(int edit){
 static void panel_buttons(uint32_t b) {
   uint32_t hit = b & ~buttons_old;
   if((buttons_old^b)&(1u<<B_SEL))dirty_screen=1;
+  if((hit&(1u<<B_SEL)) && !syn.edit && (syn.page==0 || syn.page==MACRO_PAGE))perf.tap=1;
+  if(hit&~(1u<<B_SEL))perf.tap=0;
+  if(perf.tap && !(b&(1u<<B_SEL))){
+   perf.tap=0;
+   if(!syn.edit && (syn.page==0 || syn.page==MACRO_PAGE)){
+    syn.page=syn.page?0:MACRO_PAGE;perf_first();audio_stats.open=0;dirty_screen=1;
+   }
+  }
   buttons_old=b;
   uint32_t ed=1u<<B_EDIT;
   if(picker.active && hit){
@@ -514,7 +525,7 @@ static void panel_buttons(uint32_t b) {
   }
   if(hit&ed){
     help.held=1;help.entered=!syn.edit;help.start=plat_ms();help.preview=-1;
-    if(help.entered){panel_mode(1);syn.page=0;edit_hint("Left 12 keys edit. Hold EDIT for map");}
+    if(help.entered){if(syn.page==MACRO_PAGE)perf_edit();panel_mode(1);syn.page=0;edit_hint("Left 12 keys edit. Hold EDIT for map");}
   }
   if(help.held && (b&ed) && !help.map && plat_ms()-help.start>=320){help.map=1;dirty_screen=1;}
   if(help.held && !(b&ed)){
@@ -529,7 +540,7 @@ static void panel_buttons(uint32_t b) {
   syn.oct = bound(
       syn.oct + !!(hit & (1u << B_OCTUP)) - !!(hit & (1u << B_OCTDN)), -4, 4);
   if (hit & (1u << B_SAVE)){
-    if(unsupported_slot && (syn.edit || syn.page==0))edit_hint("Choose a writable preset");
+    if(unsupported_slot && (syn.edit || syn.page==0 || syn.page==MACRO_PAGE))edit_hint("Choose a writable preset");
     else write_pending=1;
   }
   if(hit&(1u<<B_GLO)){
@@ -750,6 +761,7 @@ void app_ui_init(void) {
 #include "sequence_lcd.h"
 #include "audio_stats.h"
 #include "guide_lcd.h"
+#include "performance_lcd.h"
 void app_say(const char *a, const char *b) {
   cv_begin(240, 40, C_BLACK);
   cv_text(8, 2, &FONT_B, a, C_HI);
@@ -761,7 +773,7 @@ void app_frame(void) {
   if (write_pending) {
     if(recording)transport_off();
     Patch *p = slot_at(mem.current);
-    int settings_only=!syn.edit && syn.page!=0;
+    int settings_only=!syn.edit && syn.page!=0 && syn.page!=MACRO_PAGE;
     if(!settings_only){p->g = syn.g;
     p->algo = syn.algorithm;
     memcpy(p->mac, syn.mac, 8);
@@ -796,7 +808,9 @@ void app_frame(void) {
     boot_pending=0;
   }
   int full=dirty_screen;dirty_screen=0;
-  if(!syn.edit && syn.page==3){
+  if(!syn.edit && syn.page==MACRO_PAGE){
+    perf_render(full);
+  }else if(!syn.edit && syn.page==3){
     if(full)midi_render();
   }else if(!syn.edit && syn.page==2){
     sequence_render(full);

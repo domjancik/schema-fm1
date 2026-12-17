@@ -372,6 +372,11 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
   guide[0]='Map '+fields[selected.kind].split(' ')[field];
   guide[1]='SELECT chooses the source. KNOB1 switches between absolute values and relative offsets. '+(selected.kind===2 && !field?'KNOB2 selects continuous, semitone or octave steps. Hold SEL to set cents. ':'')+'KNOB3 sets From and KNOB4 sets To. Map applies. EDIT cancels.';
  }
+ if(!edit && s[11]===4){
+  $('progress').textContent='MACROS';
+  guide[0]='Follow a macro to its target';
+  guide[1]='Turn K1 to K4 to play. SELECT changes banks. ALGORITHM visits each target. An amber arrow marks a reversed range. EDIT jumps to the highlighted property. SEL returns to the grid.';
+ }
  if(!edit && s[11]===3){
   $('progress').textContent='MIDI';
   guide[0]='Choose who sets the tempo';
