@@ -20,7 +20,12 @@ function done(){
  a.deepEqual(state(),saved);a.equal(e.web_store_writes(),writes);
 }
 begin(0);key(14);button(16);key(0);turn(1,1);key(0);key(1);key(1);
-turn(4,15);key(14);button(1024);turn(3,1);turn(4,-20);
+turn(4,15);key(14);
+a.equal(state()[388],10);
+button(1024);a.equal(state()[388],10,'PLAY cannot skip the SELECT lesson');
+turn(0,-1);a.equal(state()[388],10,'the other oscillator is not Add');
+turn(0,7);a.equal(state()[388],11,'fast SELECT stops at Add');
+turn(3,1);turn(4,-20);
 a.equal(state()[18+22*state()[1]],9);done();
 begin(1);key(14);button(16);key(0);turn(0,12);key(0);turn(4,-10);
 button(4);key(10);key(10);turn(4,55);turn(3,2);turn(4,-40);

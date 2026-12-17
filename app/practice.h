@@ -12,7 +12,7 @@ static const Cue mix_course[]={
  {T_KEY+1,0,"Input again to keep Osc"},
  {T_KNOB+EN_K2,12,"K2 up to +12 st for an octave"},
  {T_NOTE,0,"Play two pitches with one key"},
- {B_PLAY,0,"PLAY goes down to Add"},
+ {T_KNOB+EN_SELECT,ADD,"Turn SELECT to highlight Add"},
  {T_KNOB+EN_K1,1,"K1 right to select input B"},
  {T_KNOB+EN_K2,-1,"K2 down to soften the octave"},
  {T_DONE,0,"Mix complete. Play or GLO to exit"}
@@ -152,12 +152,14 @@ static void trial_turn(int e,int delta){
   return;
  }
  if(a!=T_KNOB+e)return;
- if(picker.active || map_open || e==EN_K1){
+ if(picker.active || map_open || e==EN_K1 || e==EN_SELECT){
   /* Do not scroll past the lesson's destination on a fast turn. */
   int dir=delta>0?1:-1;
   for(int i=0;i<32 && delta;i++,delta-=dir){
    panel_turn(e,dir);
-   if((picker.active?syn.choice:map_open?map_choice:syn.edit?syn.field:dir)==goal){
+   int current=picker.active?syn.choice:map_open?map_choice:
+               e==EN_SELECT?syn.g.n[syn.sel].kind:syn.edit?syn.field:dir;
+   if(current==goal){
     trial_next();break;
    }
   }

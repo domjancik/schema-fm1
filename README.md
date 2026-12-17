@@ -23,7 +23,7 @@ Read the first screen from top to bottom. **Add** spans both sources because it 
 [Open that patch in the simulator](https://schema-sound-1.vercel.app/Schema-FM1-Branches.html). **Osc** is already selected. Play a few notes on the right side of the keyboard, then try these two edits.
 
 1. **Fade in just the oscillator.** Press **ENV**, then **Insert**. A second ADSR fits between Osc and Add. Turn **KNOB2** up to lengthen its attack. Play another note. FM6 sounds immediately and the oscillator swells in behind it.
-2. **Turn the mixer into a ring modulator.** Press **PLAY** to follow the new envelope down to Add. Turn **ALGORITHM** to **Multiply** and press **Exchange**. Both branches stay connected. Now the slow attack fades in the multiplied signal itself. Press **Undo** to hear the blend again.
+2. **Turn the mixer into a ring modulator.** Turn **SELECT** until Add is highlighted. Press **Exchange**, turn **SELECT** to Multiply and press **Exchange** again. Both branches stay connected. Now the slow attack fades in the multiplied signal itself. Press **Undo** to hear the blend again.
 
 **Insert** puts a block in the path you’re following. **Input** opens a parallel branch. **Mark** and **Move** take a whole branch to a different input, including everything feeding it. **Store** and **Recall** give you an independent copy to reshape.
 
