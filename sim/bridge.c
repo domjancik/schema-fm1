@@ -22,7 +22,7 @@ EXPORT int schema_intro(int t){
  return 1;
 }
 EXPORT const unsigned char *schema_snapshot(void) {
-    static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS+2];
+    static unsigned char snap[18 + sizeof(Graph)+2+3*MASTER_SLOTS+5];
     const unsigned char header[] = {syn.edit, syn.sel, syn.choice, syn.field,
         syn.slot, syn.mark+1, syn.failed, active(&syn), mem.current, syn.algorithm,
         syn.bank, syn.page, syn.oct+4, syn.mono, syn.g.root, arp, playing, recording};
@@ -31,13 +31,23 @@ EXPORT const unsigned char *schema_snapshot(void) {
     unsigned char *out=snap+18+sizeof(Graph);
     *out++=master_sel;*out++=chain.count;
     memcpy(out,chain.stage,sizeof chain.stage);
-    snap[sizeof snap-2]=LIVE;
-    snap[sizeof snap-1]=guide.opened?guide.page+1:0;
+    snap[385]=LIVE;
+    snap[386]=guide.opened?guide.page+1:0;
+    snap[387]=trial.menu||trial.active?trial.course+1:0;
+    snap[388]=trial.active?trial.step+1:0;
+    snap[389]=trial.active?cue()->action:0;
     return snap;
+}
+EXPORT const char *schema_prompt(void){
+ return trial.active?cue()->prompt:trial.menu?courses[trial.course].name:0;
 }
 EXPORT int schema_guide_count(void){return G_COUNT;}
 EXPORT int schema_guide_index(void){return guide.index;}
 EXPORT const char*schema_guide_overflow(void){
+ for(int i=0;i<COURSE_COUNT;i++)for(int j=0;j<courses[i].count;j++){
+  const char*t=courses[i].cues[j].prompt;
+  if(text_w(&FONT_XS,t)>212)return t;
+ }
  for(int i=0;i<G_COUNT;i++){
   const Lesson*p=lessons+i;
   if(text_w(&FONT_B,p->title)>224)return p->title;
@@ -54,12 +64,16 @@ EXPORT void schema_stop(void) {
 
 /* Isolated browser demonstration. No flash or saved object is read or written. */
 EXPORT void schema_audition_fx(int kind){
+ if(trial.active || guide.opened)return;
  if(kind<SATURATE || kind>REVERB_FX || !syn.edit || syn.sel!=0 || picker.active)return;
  syn.choice=kind;
  if(syn.g.n[0].kind!=kind)command(&syn,2);
  dirty_screen=1;
 }
 EXPORT void schema_grid_demo(int wide){
+ if(wide==10){
+  boot_pending=0;guide.opened=guide.redraw=trial.menu=1;return;
+ }
  if(wide==9){
   mode(&syn,1);memset(&syn.g,0,sizeof syn.g);
   Graph*g=&syn.g;g->n[0]=make_node(ENV);
@@ -149,6 +163,7 @@ EXPORT void schema_grid_demo(int wide){
  dirty_screen=1;
 }
 EXPORT void schema_pick_card(int x,int y){
+ if(trial.active || guide.opened)return;
  if(!syn.edit && syn.page==1){
   int stage=master_pick(x,y);if(stage>=0){master_sel=stage;dirty_screen=1;}
   return;

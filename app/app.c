@@ -208,6 +208,8 @@ static void recall_patch(int index) {
 }
 static int boot_pending;
 #include "midi_routes.h"
+static void panel_mode(int);
+static void panel_turn(int,int);
 #include "guide.h"
 static int memory_ok(void) {
   if (mem.magic != 0x53464d31u || mem.current > 127 || mem.seq > 15 ||
@@ -227,6 +229,7 @@ static int memory_ok(void) {
   return 1;
 }
 void app_init(void) {
+  trial.active=trial.menu=trial.blocked=trial.course=0;
   guide=(struct Guide){0};perf.tap=0;
   memset(&picker,0,sizeof picker);
   init(&syn, transmit);syn.fb.mode=2;
@@ -611,6 +614,15 @@ static void panel_buttons(uint32_t b) {
 /* Steady command groups, with the bright layer reserved for live actions. */
 static void panel_lights(uint32_t btn,uint32_t keys){
  uint32_t b=btn|(recording?1u<<B_REC:0)|(playing?1u<<B_PLAY:0)|(arp?1u<<B_ARP:0);
+ if(trial.active){
+  int a=cue()->action;
+  if(a<NB)b|=1u<<a;
+  if(a==T_LAYER || a==T_SWITCH)b|=1u<<B_SEL;
+  if(a==T_LAYER)b|=1u<<B_SEQ;
+  if(a==T_DONE)b|=1u<<B_GLO;
+  if(a>=T_KEY && a<T_KEY+12)keys|=1u<<(a-T_KEY);
+  plat_leds(b,keys);plat_lights_mid(0,a==T_NOTE?0x7fff000u:0);return;
+ }
  if(guide.opened){
   int k=lessons[guide.page].key;
   uint32_t lit=keys|(k>=0 && !guide.index?1u<<k:0);
@@ -644,13 +656,16 @@ static void panel_input(void) {
   int port;
   uint32_t f = plat_lock();
   if(keys || btn)boot_pending=0;
-  int reading=guide_buttons(btn);
+  int practicing=trial.active;
+  if(practicing)trial_button(btn);
+  int reading=practicing || guide_buttons(btn);
   if(!reading)panel_buttons(btn);
   for (int e = 0; e < NE; e++) {
     int delta=plat_enc(e);
     if(delta)boot_pending=0;
-    if(reading)guide_turn(e,delta);
-    else panel_turn(e, delta);
+    if(trial.active)trial_turn(e,delta);
+    else if(reading && !practicing)guide_turn(e,delta);
+    else if(!reading)panel_turn(e, delta);
   }
   if(map_gesture.pending){
    if(!syn.edit || picker.active || help.held || syn.sel!=map_gesture.node || syn.field!=map_gesture.field)
@@ -662,6 +677,8 @@ static void panel_input(void) {
   for (int k = 0; k < 27; k++)
     if (((keys ^ keys_old) >> k) & 1) {
       int v = (keys & (1u << k)) ? bound(touch_vel(k), 1, 127) : 0;
+      if(trial.active){trial_key(k,v);continue;}
+      if(practicing)continue;
       if(reading && v){
         if(k<12){guide_key(k);continue;}
         if(recording)continue;
@@ -736,7 +753,7 @@ static void panel_input(void) {
   keys_old = keys;
   for (int i = 0; i < 32 && plat_midi_in(&pkt, &port); i++) {
     int st = (pkt >> 8) & 255, x = (pkt >> 16) & 127, y = (pkt >> 24) & 127;
-    receive_message(port,st,x,y);
+    if(!trial.active || (st&240)==128 || (st&240)==144)receive_message(port,st,x,y);
   }
   if(external_sync && plat_ms()-external_time>600){
     if(playing || arp || capturing())transport_off();
@@ -760,6 +777,7 @@ void app_ui_init(void) {
 #include "grid_lcd.h"
 #include "sequence_lcd.h"
 #include "audio_stats.h"
+#include "practice_lcd.h"
 #include "guide_lcd.h"
 #include "performance_lcd.h"
 void app_say(const char *a, const char *b) {
@@ -822,6 +840,7 @@ void app_frame(void) {
     if(full || (motion.pending && plat_ms()-motion.last>=16))grid_render(full);
     if(!full){feedback_blit();grid_values(0);mapped_readout(0);}
   }
+  if(trial.active && full)practice_prompt();
   if(audio_stats.open && !help.map)stats_footer(full);
 }
 #ifdef PLAT_HOST

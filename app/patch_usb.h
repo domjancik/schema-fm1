@@ -16,7 +16,8 @@ static unsigned patch_request(const uint8_t*q,unsigned n,uint8_t*r){
  for(unsigned i=0;i<n;i++){sum+=q[i];if(q[i]>127)err=1;}
  if((sum&127)||slot>127||n!=9+(op>=P_LIVE_WRITE?sizeof(Patch):0))err=1;
  if(!err){
-  if(op==P_HELLO){r[len++]=mem.current;}
+  if(trial.active && op!=P_HELLO && op!=P_SLOT_READ)err=3;
+  else if(op==P_HELLO){r[len++]=mem.current;}
   else if(op==P_SLOT_READ){memcpy(r+len,slot_at(slot),sizeof(Patch));len+=sizeof(Patch);}
   else if(op==P_LIVE_READ){
    Patch p;uint32_t l=plat_lock();p.g=syn.g;memcpy(p.mac,syn.mac,8);p.algo=syn.algorithm;plat_unlock(l);

@@ -20,7 +20,7 @@ class Firmware extends AudioWorkletProcessor {
     if(options.processorOptions.orbit){
       new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(options.processorOptions.orbit);
       e.schema_orbit_demo();
-    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===12?9:options.processorOptions.demo===11?8:options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
+    }else if(options.processorOptions.demo)e.schema_grid_demo(options.processorOptions.demo===13?10:options.processorOptions.demo===12?9:options.processorOptions.demo===11?8:options.processorOptions.demo===10?7:options.processorOptions.demo===9?6:options.processorOptions.demo===7?5:options.processorOptions.demo===6?4:options.processorOptions.demo===5?3:options.processorOptions.demo===4?2:options.processorOptions.demo===2?1:0);
     this.ripple=options.processorOptions.demo===9;
     this.pending=[]; this.wait=0;this.frames=0;this.peak=0;
     this.writes=e.web_store_writes();
@@ -67,7 +67,7 @@ class Firmware extends AudioWorkletProcessor {
     if(this.frames>=1470){
       this.frames=0;
       const msg={peak:this.peak,b:e.web_lit_buttons(),k:e.web_lit_keys(),dim:e.web_dim_keys(),mid:e.schema_mid_keys(),
-        snap:new Uint8Array(buf,e.schema_snapshot(),387).slice()};
+        snap:new Uint8Array(buf,e.schema_snapshot(),390).slice()};
       this.peak=0;
       if(this.blits!==e.web_blits()){
         this.blits=e.web_blits();msg.fb=new Uint16Array(buf,e.web_fb(),57600).slice();
@@ -83,6 +83,8 @@ class Firmware extends AudioWorkletProcessor {
       msg.mapChoice=e.schema_map_choice();msg.picker=e.schema_picker();
       if(this.ripple)msg.taps=[0,1,2].map(i=>e.schema_ripple(i,-1));
       msg.liveNumber=e.schema_live_number();
+      const prompt=e.schema_prompt();
+      if(prompt){const bytes=new Uint8Array(buf);msg.prompt=String.fromCharCode(...bytes.slice(prompt,bytes.indexOf(0,prompt)));}
       const addr=e.schema_live_label();
       if(addr){const bytes=new Uint8Array(buf);msg.option=String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr)));}
       this.port.postMessage(msg);

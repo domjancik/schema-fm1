@@ -3,8 +3,7 @@ static struct {int row,target,tap;unsigned last;} perf;
 typedef struct {int id,field,count;} Destination;
 /* Direct assignments include parameters in nested drivers. A Macro
    source also listens to a lane without a property assignment. */
-static Destination destination(int row,int index){
- int lane=4*syn.bank+row+1;
+static Destination lane_target(int lane,int index){
  Destination d={-1,0,0};
  for(int i=0;i<16;i++){
   Node*n=syn.g.n+i;
@@ -19,6 +18,9 @@ static Destination destination(int row,int index){
   }
  }
  return d;
+}
+static Destination destination(int row,int index){
+ return lane_target(4*syn.bank+row+1,index);
 }
 static void perf_first(void){
  perf.row=perf.target=0;perf.last=0;

@@ -18,7 +18,8 @@ static void guide_footer(void){
  cv_text(8,76,&FONT_XS,"SELECT  page",C_WHITE);
  cv_text(116,76,&FONT_XS,"ALGO  chapter",C_WHITE);
  cv_text(8,94,&FONT_XS,guide.index?"SEL  read":"SEL  index",GRID_MINT);
- cv_text(116,94,&FONT_XS,"GLO  close",GRID_MINT);
+ cv_text(83,94,&FONT_XS,"K1 practice",C_WHITE);
+ cv_text(169,94,&FONT_XS,"GLO close",GRID_MINT);
 }
 static void guide_step(const Lesson*p,int i,int top){
  int y=top+4;
@@ -30,6 +31,7 @@ static void guide_step(const Lesson*p,int i,int top){
 static void guide_render(void){
  if(!guide.redraw)return;
  guide.redraw=0;
+ if(trial.menu){practice_menu();return;}
  const Lesson*p=lessons+guide.page;
  int first=bound(guide.page-2,0,G_COUNT-6);
  for(int band=0;band<2;band++){

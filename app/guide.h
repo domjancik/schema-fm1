@@ -5,6 +5,7 @@ static struct Guide {
  int page,context;
  unsigned opened,index,pending,started,redraw;
 } guide;
+#include "practice.h"
 static int guide_context(void){
  if(picker.active)return G_Picker;
  if(map_open)return G_Range;
@@ -42,6 +43,11 @@ static void guide_jump(int page){
 }
 static void guide_turn(int encoder,int delta){
  if(!delta)return;
+ if(encoder==EN_K1 || (trial.menu && encoder==EN_SELECT)){
+  if(trial.menu)trial.course=bound(trial.course+delta,0,COURSE_COUNT-1);
+  trial.menu=1;trial.blocked=0;guide.redraw=1;return;
+ }
+ if(trial.menu)return;
  int p=guide.page;
  if(encoder==EN_SELECT)p=bound(p+delta,0,G_COUNT-1);
  else if(encoder==EN_ALGO){
@@ -51,6 +57,7 @@ static void guide_turn(int encoder,int delta){
  guide.page=p;guide.redraw=1;
 }
 static void guide_key(int key){
+ if(trial.menu)return;
  static const uint8_t shortcuts[]={G_Insert,G_Add,G_Swap,G_Mark,G_Move,G_Delete,
    G_Store,G_Recall,G_Left,G_Right,G_Map,G_Undo};
  guide_jump(shortcuts[key]);
@@ -69,7 +76,10 @@ static int guide_buttons(uint32_t b){
   guide.context=context;
   audio_stats.open=0;map_gesture.pending=0;help.hint=0;
  }else if(hit&(glo|(1u<<B_HOME))){
-  guide.opened=0;guide.index=0;dirty_screen=1;
+  trial.menu=0;guide.opened=0;guide.index=0;dirty_screen=1;
+ }else if(trial.menu){
+  if(hit&(1u<<B_SEL)){trial.menu=0;guide.redraw=1;}
+  else if(hit&(1u<<B_PLAY))trial_start();
  }else if(hit&(1u<<B_SEL)){
   guide.index=!guide.index;guide.redraw=1;
  }else if(hit){

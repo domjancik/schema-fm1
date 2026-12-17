@@ -32,7 +32,7 @@ function preview(){
    }
  }
  e.web_master(master);e.web_boot();for(let i=0;i<30;i++)e.web_render(1024);
- if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===12?9:gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
+ if(gridDemo){if(orbit){new Uint8Array(e.memory.buffer,e.schema_usb_buf(),362).set(orbit);e.schema_orbit_demo();}else e.schema_grid_demo(gridDemo===13?10:gridDemo===12?9:gridDemo===11?8:gridDemo===10?7:gridDemo===9?6:gridDemo===7?5:gridDemo===6?4:gridDemo===5?3:gridDemo===4?2:gridDemo===2?1:0);for(let i=0;i<16;i++)e.web_render(1024)}
  panelLights(e.web_lit_buttons(),e.web_lit_keys(),e.web_dim_keys(),e.schema_mid_keys());
  if(gridDemo===9)showTaps([0,1,2].map(i=>e.schema_ripple(i,-1)));
  const readyFrame=new Uint16Array(e.memory.buffer,e.web_fb(),57600).slice();
@@ -51,7 +51,7 @@ function preview(){
  }
  requestAnimationFrame(animate);
  const addr=e.schema_live_label(),bytes=new Uint8Array(e.memory.buffer);
- update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),387).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
+ update(new Uint8Array(e.memory.buffer,e.schema_snapshot(),390).slice(),addr?String.fromCharCode(...bytes.slice(addr,bytes.indexOf(0,addr))):'',-1,e.schema_live_number())
 }
 const meter=Array.from({length:14},(_,i)=>{const bar=document.createElement('i');bar.style.height=5+i*1.2+'px';$('meter').append(bar);return bar});
 function panelLights(b,k,dim,mid){
@@ -125,7 +125,7 @@ function frame({data:m}){
  meter.forEach((bar,i)=>bar.style.background=i<level?(i<11?'#88dac8':'#f6ca79'):'#37433f');
  if(m.store&&gridDemo)status('Demo changes stay in this session.');
  if(m.store&&!gridDemo&&!panelOnly)try{storage=m.store;localStorage.setItem(storeKey,JSON.stringify(storage));status('Saved in this browser · Preset '+(1+m.snap[8]))}catch{status('Storage unavailable. Keep this tab open to retain changes.',true)}
- update(m.snap,m.option,m.mapChoice,m.liveNumber,m.picker)
+ update(m.snap,m.option,m.mapChoice,m.liveNumber,m.picker,m.prompt)
 }
 async function start(){
  if(started){if(ac?.state==='suspended')ac.resume();return}
@@ -266,7 +266,7 @@ addEventListener('keyup',e=>release(e.code));
 let previousSelection=-1;
 const icons=['M2 12 C5 -2 9 -2 12 12 S19 26 22 12','M2 20 L8 3 L14 10 L19 10 L22 20','M4 4 L12 12 L20 4 M12 12 V22'];
 function macroGuide(patch){return patch.macros.map((name,i)=>"M"+(i+1)+" "+name).join(" · ")}
-function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
+function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1,prompt){
  const liveText=option || (liveNumber<0?'Idle':String(liveNumber));
  const valueSpan=document.querySelector('[data-live-value]');
  if(valueSpan && valueSpan.textContent!==liveText)valueSpan.textContent=liveText;
@@ -375,7 +375,7 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  if(!edit && s[11]===4){
   $('progress').textContent='MACROS';
   guide[0]='Follow a macro to its target';
-  guide[1]='Turn K1 to K4 to play. SELECT changes banks. ALGORITHM visits each target. An amber arrow marks a reversed range. EDIT jumps to the highlighted property. SEL returns to the grid.';
+  guide[1]='Turn K1 to K4 to play. All eight macros stay visible. SELECT switches the active four. ALGORITHM visits each target. An amber arrow marks a reversed range. EDIT jumps to the highlighted property. SEL returns to the grid.';
  }
  if(!edit && s[11]===3){
   $('progress').textContent='MIDI';
@@ -395,12 +395,30 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1){
  if(s[386]){
   $('progress').textContent='GUIDE';
   guide[0]='Explore the controls';
-  guide[1]='Turn SELECT for lessons or ALGORITHM for chapters. Tap SEL for the index. Press a left edit key to see what it does. GLO returns to your patch.';
+  guide[1]='Turn K1 to start hands-on practice. Turn SELECT for lessons or ALGORITHM for chapters. Tap SEL for the index. Press a left edit key to see what it does. GLO returns to your patch.';
+ }
+ document.querySelectorAll('.practice-target').forEach(el=>el.classList.remove('practice-target'));
+ if(s[387]){
+  const a=s[389],practice=s[388];
+  const glow=el=>el?.classList.add('practice-target');
+  const button=i=>glow(P.buttons.find(b=>b.bit===i)?.g);
+  const knob=i=>glow(Object.values(P.knobs).find(k=>k.label.startsWith(['SELECT','ALGO','PRESET','KNOB1','KNOB2','KNOB3','KNOB4'][i]))?.g);
+  $('progress').textContent=practice?'PRACTICE   /   '+practice:'PRACTICE';
+  guide[0]=prompt||'Mix two oscillators';
+  guide[1]=practice?'Follow the lit controls. The sound is temporary. Press GLO at any point to restore your patch.':'Turn SELECT to choose a lesson. Press PLAY to begin on a temporary patch.';
+  if(!practice){knob(0);button(10)}
+  else if(a<14)button(a);
+  else if(a>=20&&a<32)glow(P.keys[a-20].g);
+  else if(a>=40&&a<47)knob(a-40);
+  else if(a===60)glow(P.keys[14].g);
+  else if(a===61)button(5);
+  else if(a===62||a===63){button(1);if(a===62)button(9);else knob(0)}
  }
  $('step').textContent=guide[0];$('instruction').textContent=guide[1];
  
  previousSelection=s[1];
- if(s[386])status('Guide   ·   GLO to return');
+ if(s[388])status('Practice   ·   GLO restores your sound');
+ else if(s[386])status('Guide   ·   GLO to return');
  else if(picker>=0)status(actions[picker]+' to apply   ·   EDIT to cancel');
  else if(edit)status(s[6]?'Edit refused. Check input capacity or choose a compatible block.':'Selected '+names[selected.kind]+' #'+sel+'   ·   ALGORITHM selects insertion point'+ (s[4]>=5?'   ·   Insert under '+names[nodes[selected.inputs[s[4]-5]].kind]+' (input '+(s[4]-4)+')':selected.inputs.length?'   ·   K3 / K4 mapping range':''),!!s[6]);
  else if(live)status('Preset '+(s[8]+1)+'   ·   Algorithm '+(s[9]+1)+'   ·   Octave '+(s[12]-4)+'   ·   '+(s[13]?'Mono':'Poly')+(s[15]?'   ·   ARP':'')+(s[16]?'   ·   Playing':'')+(s[17]?'   ·   Recording':''))

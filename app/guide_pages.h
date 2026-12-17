@@ -78,7 +78,7 @@ static const Lesson lessons[G_COUNT]={
   "Play a chord. Try OCT- and OCT+.","SEL + GLO switches mono and poly.",
   "Hold a note and turn K1 to K4.","Hear what the patch maps to them."}},
  [G_Perform]={0,-1,"Play the macros",{
-  "On HOME tap SEL for four macros.","SELECT switches banks.",
+  "On HOME tap SEL for all 8 macros.","SELECT switches banks.",
   "Turn K1 to K4. ALGO visits targets.","EDIT jumps to the shown property.",
   "An amber arrow means reversed.","Tap SEL to return to the grid."}},
  [G_Arp]={0,-1,"Repeat a chord",{
