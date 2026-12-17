@@ -13,6 +13,12 @@ Hold **GLO** for half a second on the synth or simulator. From HOME the guide st
 
 Hold **GLO**, turn **K1** to open Practice, then turn **SELECT** and press **PLAY**. Follow the prompt above the live grid. The lit controls show the next action. You can play the right-hand keys throughout. **GLO** ends practice and restores your patch, including unsaved edits. Stop playback, ARP or recording and finish any open picker or Map preview before starting. Practice uses a temporary patch and disables saving.
 
+Hold a right-hand note while you turn the highlighted knob. The lesson waits for the target and stops there even if you turn quickly.
+
+- **Mix two oscillators** and **Play two layers** put the second oscillator an octave higher. Bring B or L2 down from 100 to 40 so the higher pitch sits under the first.
+- **Sweep a filter** starts with Cutoff at 24. Set the envelope to 203 ms Attack and 20 Sustain. With a range of 10 to 90, the filter opens and settles at 26.
+- **Map a macro** sets the cutoff range to 15–80. Turn Macro 1 from 30 to 85 to hear the saw brighten.
+
 [Open Practice in the simulator](https://schema-sound-1.vercel.app/Schema-FM1.html#learn)
 
 ## Play and edit

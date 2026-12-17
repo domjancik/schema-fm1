@@ -104,7 +104,7 @@ static const Lesson lessons[G_COUNT]={
  [G_Insert]={1,0,"Insert a filter",{
   "Select an Osc or FM6 in EDIT.","Tap Insert, the far left key.",
   "Turn SELECT to Filter. Play a note.","Tap Insert again to keep it.",
-  "K1 selects Cutoff. Turn K2 down.","Hear the high notes soften."}},
+  "K1 selects Cutoff. Set K2 to 24.","Hear the high notes soften."}},
  [G_Picker]={1,-1,"Browse blocks",{
   "Press Insert, Input or Exchange.","The grid previews each choice.",
   "ALGO jumps to Create, Modify or","Combine. K1 changes groups.",
@@ -112,7 +112,7 @@ static const Lesson lessons[G_COUNT]={
  [G_Add]={1,1,"Mix two sounds",{
   "Select a source. Tap Insert.","Choose Add. Tap Insert again.",
   "On Add, tap Input. Pick Osc.","Tap Input again. Play both sounds.",
-  "Select Add. K1 picks A or B.","K2 balances that input."}},
+  "SELECT to Add. K1 picks B.","Hold a note. Lower B to 40 on K2."}},
  [G_Seam]={1,1,"Choose a join",{
   "Select Add. Turn ALGO slowly.","The small outline marks the join.",
   "At a gap, Input adds a sibling.","Under a card it wraps that branch.",
@@ -156,7 +156,7 @@ static const Lesson lessons[G_COUNT]={
  [G_Map]={3,10,"Map a knob",{
   "In EDIT find Filter. Pick Cutoff","with K1 and press Map.",
   "Turn SELECT to Macro 1.","Press Map again to confirm.",
-  "Go HOME. Choose M1 to M4.","Hold a note and turn K1."}},
+  "HOME, then SEL. Choose M1 to M4.","Hold a note. Try K1 from 30 to 85."}},
  [G_Range]={3,10,"Set the range",{
   "On the mapped property turn K3","for From and K4 for To.",
   "Try 15 to 80. Swap the ends to","make a knob close the filter.",
@@ -167,7 +167,7 @@ static const Lesson lessons[G_COUNT]={
   "Amber marks your base value.","Mint follows the playing voice."}},
  [G_Envelope]={3,10,"Sweep the filter",{
   "Select unmapped Cutoff. Tap ENV.","Map, Driver stack, Map again.",
-  "Leave ADSR empty. Try Attack 55","and Sustain 20. Hold a note.",
+  "Leave ADSR empty. Set Attack to","203 ms and Sustain to 20.",
   "Map returns to Cutoff. Try K3 at","10 and K4 at 90. Play again."}},
  [G_Driver]={3,10,"Edit a driver",{
   "Tap Map on a driven property.","Its stack opens in the grid.",
@@ -184,7 +184,7 @@ static const Lesson lessons[G_COUNT]={
  [G_Layers]={4,-1,"Add a layer",{
   "In EDIT hold SEL and press SEQ.","The new layer starts with Osc.",
   "Hold SEL and turn SELECT to","switch between L1, L2 and MIX.",
-  "In MIX use K1 to pick a layer.","K2 changes its output level."}},
+  "In MIX use K1 to pick L2.","Try K2 at 40 to soften L2."}},
  [G_Above]={4,10,"Share a signal",{
   "In L1 use LFO. In MIX mute L1.","Its signal still reaches L2.",
   "In L2 choose Osc Level. Hold Map.","Go left from Driver stack.",
@@ -210,8 +210,8 @@ static const Lesson lessons[G_COUNT]={
   "to Sustain while you hold a key.","Release fades out after key up.",
   "An empty ADSR in a driver creates","an envelope for that property."}},
  [G_Filter]={5,-1,"Find a filter tone",{
-  "Insert Filter below a bright saw.","Try low pass and lower Cutoff.",
-  "Raise Resonance a little. Sweep","Cutoff to hear the peak move.",
+  "Insert Filter below a bright saw.","Try low pass at Cutoff 24.",
+  "Set Resonance to 45. Sweep","Cutoff to hear the peak move.",
   "Try band or high pass. For motion","map an empty ADSR to Cutoff."}},
  [G_Lfo]={5,10,"Make a pulse",{
   "On a free Osc Level tap LFO.","Map, Driver stack, Map again.",
@@ -223,11 +223,11 @@ static const Lesson lessons[G_COUNT]={
   "Depth scales it. Offset adds a base.","Macro uses a knob lane instead."}},
  [G_Multiply]={5,1,"Multiply two tones",{
   "Insert Multiply below an Osc.","Use Input to add another Osc.",
-  "Try two sine waves. Detune one.","Listen for new metallic tones.",
+  "Try two sines, one up 7 st.","Listen for sum and difference tones.",
   "For tremolo, replace one source","with LFO. Gain scales a branch."}},
  [G_Wait]={6,0,"Stagger the notes",{
   "Mix two sources with Add.","Insert Wait under only one.",
-  "Set Time or sync it to SEQ tempo.","The whole branch starts later.",
+  "Set Sync to Free. Try 250 ms.","Hear the second sound arrive later.",
   "Repeat retriggers up to four times.","Decay softens each repeat."}},
  [G_Lag]={6,0,"Delay a control",{
   "In a driver insert Lag below LFO","or Above. Raise Mix to hear it.",
@@ -235,7 +235,7 @@ static const Lesson lessons[G_COUNT]={
   "Above taps can share a history.","Use Delay for audio echoes."}},
  [G_Glide]={6,0,"Slide between notes",{
   "Insert Glide under an Osc.","Play two different notes in turn.",
-  "Raise Amount to slide farther.","Time sets how long it takes.",
+  "Set Amount to 100 and Time to","250 ms. Try an octave jump.",
   "Place it below Add to slide all","the oscillators above it."}},
  [G_Sync]={6,-1,"Lock to the beat",{
   "Wait, Lag and Glide have Sync.","Free uses Time in milliseconds.",

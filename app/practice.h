@@ -14,7 +14,7 @@ static const Cue mix_course[]={
  {T_NOTE,0,"Play two pitches with one key"},
  {T_KNOB+EN_SELECT,ADD,"Turn SELECT to highlight Add"},
  {T_KNOB+EN_K1,1,"K1 right to select input B"},
- {T_KNOB+EN_K2,-1,"K2 down to soften the octave"},
+ {T_KNOB+EN_K2,40,"Hold a note. K2 down to B = 40"},
  {T_DONE,0,"Mix complete. Play or GLO to exit"}
 };
 static const Cue filter_course[]={
@@ -23,16 +23,16 @@ static const Cue filter_course[]={
  {T_KEY,0,"Insert below the oscillator"},
  {T_KNOB,FILTER,"SELECT right to preview Filter"},
  {T_KEY,0,"Insert again to keep Filter"},
- {T_KNOB+EN_K2,-1,"K2 down to darken Cutoff"},
+ {T_KNOB+EN_K2,24,"Hold a note. K2 down to Cutoff 24"},
  {B_ENV,0,"Tap ENV to choose an envelope"},
  {T_KEY+10,0,"Map opens the Cutoff sources"},
  {T_KEY+10,0,"Map confirms Driver stack"},
- {T_KNOB+EN_K2,45,"K2 up to 200 ms of Attack"},
+ {T_KNOB+EN_K2,45,"K2 up to 203 ms of Attack"},
  {T_KNOB+EN_K1,2,"K1 right to select Sustain"},
- {T_KNOB+EN_K2,-1,"K2 down to soften Sustain"},
+ {T_KNOB+EN_K2,20,"K2 down to Sustain 20"},
  {T_KEY+10,0,"Tap Map to return to Cutoff"},
- {T_KNOB+EN_K3,1,"K3 up to raise the low end"},
- {T_KNOB+EN_K4,-1,"K4 down to lower the peak"},
+ {T_KNOB+EN_K3,10,"K3 up to 10 for a dark start"},
+ {T_KNOB+EN_K4,90,"K4 down to 90 for the peak"},
  {T_NOTE,0,"Hold a note. Watch Cutoff rise."},
  {T_DONE,0,"Sweep ready. Play or GLO to exit"}
 };
@@ -41,12 +41,12 @@ static const Cue macro_course[]={
  {T_KEY+10,0,"Tap Map on Cutoff"},
  {T_KNOB,1,"SELECT right to Macro 1"},
  {T_KEY+10,0,"Map confirms the connection"},
- {T_KNOB+EN_K3,1,"K3 up to set the minimum"},
- {T_KNOB+EN_K4,-1,"K4 down to set the maximum"},
+ {T_KNOB+EN_K3,15,"K3 up to 15 for minimum Cutoff"},
+ {T_KNOB+EN_K4,80,"K4 down to 80 for maximum Cutoff"},
  {B_HOME,0,"HOME returns to playing"},
  {B_SEL,0,"Tap SEL for full-screen macros"},
  {T_NOTE,0,"Hold a right key to hear Cutoff"},
- {T_KNOB+EN_K1,1,"Turn K1 up to open the filter"},
+ {T_KNOB+EN_K1,85,"Hold a note. Turn K1 up to 85"},
  {B_EDIT,0,"EDIT jumps back to Cutoff"},
  {T_DONE,0,"Macro mapped. GLO to return"}
 };
@@ -57,7 +57,7 @@ static const Cue layer_course[]={
  {T_NOTE,0,"Play both layers together"},
  {T_SWITCH,0,"Hold SEL. SELECT right to MIX"},
  {T_KNOB+EN_K1,1,"K1 right to select L2"},
- {T_KNOB+EN_K2,-1,"K2 down to blend the octave"},
+ {T_KNOB+EN_K2,40,"Hold a note. K2 down to L2 = 40"},
  {T_SWITCH,2,"Hold SEL. SELECT left to L2"},
  {T_DONE,0,"Layers mixed. GLO to return"}
 };
@@ -141,6 +141,16 @@ static void trial_key(int k,int v){
   trial_next();
  }
 }
+/* Goals use panel units. Tune advances by semitones. The attack cue
+   shows the duration corresponding to its normalized setting. */
+static int practice_value(int e){
+ const Node*n=&syn.g.n[syn.sel];
+ Param p=n->p[syn.field];
+ if(e==EN_K1)return syn.mac[4*syn.bank];
+ if(e==EN_K3 || e==EN_K4)return endpoint(p,e==EN_K3?1:2);
+ if(tune_field(n,syn.field))return (tune_part(n,0)-CENTER_CT)/100;
+ return p.v;
+}
 static void trial_turn(int e,int delta){
  if(!delta)return;
  int a=cue()->action,goal=cue()->goal;
@@ -152,25 +162,26 @@ static void trial_turn(int e,int delta){
   return;
  }
  if(a!=T_KNOB+e)return;
- if(picker.active || map_open || e==EN_K1 || e==EN_SELECT){
+ if(picker.active || map_open || (e==EN_K1 && syn.edit) || e==EN_SELECT){
   /* Do not scroll past the lesson's destination on a fast turn. */
   int dir=delta>0?1:-1;
   for(int i=0;i<32 && delta;i++,delta-=dir){
    panel_turn(e,dir);
    int current=picker.active?syn.choice:map_open?map_choice:
-               e==EN_SELECT?syn.g.n[syn.sel].kind:syn.edit?syn.field:dir;
+               e==EN_SELECT?syn.g.n[syn.sel].kind:syn.field;
    if(current==goal){
     trial_next();break;
    }
   }
  }else{
-  if((goal>0)!=(delta>0))return;
-  Node*n=syn.g.n+syn.sel;
-  if(goal==12)delta=bound(delta,1,12-(tune_part(n,0)-CENTER_CT)/100);
-  if(goal==45)delta=bound(delta,1,45-n->p[0].v);
-  panel_turn(e,delta);
-  if(goal==12 && tune_part(n,0)<CENTER_CT+1200)return;
-  if(goal==45 && n->p[0].v<45)return;
+  /* A direction alone says nothing about how much the sound changed. */
+  int remaining=goal-practice_value(e);
+  if(remaining){
+   delta=remaining>0?bound(delta,0,remaining):bound(delta,remaining,0);
+   if(!delta)return;
+   panel_turn(e,delta);
+  }
+  if(practice_value(e)!=goal)return;
   trial_next();
  }
 }
