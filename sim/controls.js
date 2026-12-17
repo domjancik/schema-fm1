@@ -411,7 +411,11 @@ function update(s,option,mapChoice=-1,liveNumber=-1,picker=-1,prompt){
   else if(a>=20&&a<32)glow(P.keys[a-20].g);
   else if(a>=40&&a<47)knob(a-40);
   else if(a===60)glow(P.keys[14].g);
-  else if(a===61)button(5);
+  else if(a===61){
+   $('progress').textContent='LESSON COMPLETE';
+   guide[0]=edit?'Keep editing this sound':'Play your new patch';
+   guide[1]=(edit?'Try another block, change a mapping or press HOME to play all 27 keys.':'Press EDIT to change the grid or SEL to see the macros.')+' This patch is temporary. GLO restores your original sound.';
+  }
   else if(a===62||a===63){button(1);if(a===62)button(9);else knob(0)}
  }
  $('step').textContent=guide[0];$('instruction').textContent=guide[1];

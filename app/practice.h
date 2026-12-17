@@ -15,7 +15,7 @@ static const Cue mix_course[]={
  {T_KNOB+EN_SELECT,ADD,"Turn SELECT to highlight Add"},
  {T_KNOB+EN_K1,1,"K1 right to select input B"},
  {T_KNOB+EN_K2,40,"Hold a note. K2 down to B = 40"},
- {T_DONE,0,"Mix complete. Play or GLO to exit"}
+ {T_DONE,0,"Free edit"}
 };
 static const Cue filter_course[]={
  {T_NOTE,0,"Play a right key. Hear the saw."},
@@ -34,7 +34,7 @@ static const Cue filter_course[]={
  {T_KNOB+EN_K3,10,"K3 up to 10 for a dark start"},
  {T_KNOB+EN_K4,90,"K4 down to 90 for the peak"},
  {T_NOTE,0,"Hold a note. Watch Cutoff rise."},
- {T_DONE,0,"Sweep ready. Play or GLO to exit"}
+ {T_DONE,0,"Free edit"}
 };
 static const Cue macro_course[]={
  {B_EDIT,0,"Tap EDIT. Filter is selected."},
@@ -48,7 +48,7 @@ static const Cue macro_course[]={
  {T_NOTE,0,"Hold a right key to hear Cutoff"},
  {T_KNOB+EN_K1,85,"Hold a note. Turn K1 up to 85"},
  {B_EDIT,0,"EDIT jumps back to Cutoff"},
- {T_DONE,0,"Macro mapped. GLO to return"}
+ {T_DONE,0,"Free edit"}
 };
 static const Cue layer_course[]={
  {B_EDIT,0,"Tap EDIT to start a layer"},
@@ -59,7 +59,7 @@ static const Cue layer_course[]={
  {T_KNOB+EN_K1,1,"K1 right to select L2"},
  {T_KNOB+EN_K2,40,"Hold a note. K2 down to L2 = 40"},
  {T_SWITCH,2,"Hold SEL. SELECT left to L2"},
- {T_DONE,0,"Layers mixed. GLO to return"}
+ {T_DONE,0,"Free edit"}
 };
 #define COURSE(title,c) {title,c,sizeof c/sizeof *c}
 static const struct Course {const char*name;const Cue*cues;int count;} courses[]={
@@ -70,11 +70,13 @@ static const struct Course {const char*name;const Cue*cues;int count;} courses[]
 enum { COURSE_COUNT=sizeof courses/sizeof *courses };
 static struct {
  int menu,course,active,step,blocked;
- Graph graph,undo;
+ Graph graph,undo,branch;
+ int algorithm,oct,feedback;
  int sel,slot,field,choice,edit,page,bank,mark,failed;
  uint8_t macros[8],last[3];
 } trial;
 static const Cue *cue(void){return courses[trial.course].cues+trial.step;}
+static int practice_free(void){return trial.active && cue()->action==T_DONE;}
 static void trial_next(void){
  if(trial.step+1<courses[trial.course].count)trial.step++;
  dirty_screen=1;
@@ -90,7 +92,9 @@ static void trial_start(void){
  if(playing || arp || recording || picker.active || map_open || write_pending){
   trial.blocked=1;guide.redraw=1;return;
  }
- trial.graph=syn.g;trial.undo=syn.undo;
+ trial.graph=syn.g;trial.undo=syn.undo;trial.branch=syn.branch;
+ trial.algorithm=syn.algorithm;trial.oct=syn.oct;trial.feedback=syn.fb.mode;
+ memset(&syn.undo,0,sizeof syn.undo);
  trial.sel=syn.sel;trial.field=syn.field;trial.slot=syn.slot;trial.choice=syn.choice;
  trial.page=syn.page;trial.bank=syn.bank;trial.edit=syn.edit;trial.mark=syn.mark;trial.failed=syn.failed;
  memcpy(trial.macros,syn.mac,8);memcpy(trial.last,picker.last,3);
@@ -104,7 +108,9 @@ static void trial_start(void){
 }
 static void trial_exit(void){
  pick_finish(0);trial_reset_notes();
- syn.g=trial.graph;syn.undo=trial.undo;
+ syn.g=trial.graph;syn.undo=trial.undo;syn.branch=trial.branch;
+ syn.algorithm=trial.algorithm;syn.oct=trial.oct;
+ memset(&syn.fb,0,sizeof syn.fb);syn.fb.mode=trial.feedback;
  syn.sel=trial.sel;syn.field=trial.field;syn.slot=trial.slot;syn.choice=trial.choice;
  syn.page=trial.page;syn.bank=trial.bank;syn.edit=trial.edit;syn.mark=trial.mark;syn.failed=trial.failed;
  memcpy(syn.mac,trial.macros,8);memcpy(picker.last,trial.last,3);

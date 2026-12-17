@@ -49,6 +49,22 @@ function blend(){
 }
 function done(){
  a.equal(state()[389],61);
+ const original=state(),patch=original.slice(18,371);
+ // Free editing uses the standard picker, grid navigation and Map chooser.
+ key(0);a.equal(e.schema_picker(),0);
+ key(0);a.equal(e.schema_picker(),-1);
+ a.notDeepEqual(state().slice(18,371),patch);
+ key(10);turn(0,1);key(10);
+ a.equal(state()[18+22*state()[1]+7],1);
+ key(6);button(128);button(64);a.equal(state()[0],0);
+ e.web_keys(1);tick();a.equal(state()[7],1);e.web_keys(0);tick();
+ button(2);a.equal(state()[11],4);turn(3,12);button(2);
+ turn(2,1);turn(1,1);button(8192);
+ for(const b of [128,256,512,1024,2048,1])button(b);
+ a.equal(state()[8],original[8]);a.equal(state()[11],0);
+ a.deepEqual(Array.from(state().slice(15,18)),[0,0,0]);
+ button(16);a.equal(state()[0],1);
+ key(0);a.equal(e.schema_picker(),0);
  e.web_keys(1<<15);tick();button(32);e.web_keys(0);tick();
  a.deepEqual(state(),saved);a.equal(e.web_store_writes(),writes);
 }

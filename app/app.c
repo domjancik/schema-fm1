@@ -433,6 +433,7 @@ static void panel_turn(int e, int delta) {
   if(e!=EN_SELECT || syn.mark<0)help.hint=0;
   syn.failed = 0;
   if (e == EN_PRESET) {
+    if(trial.active)return;
     recall_patch(bound(mem.current + delta, 0, 127));
     return;
   }
@@ -505,6 +506,12 @@ static void panel_mode(int edit){
 }
 static void panel_buttons(uint32_t b) {
   uint32_t hit = b & ~buttons_old;
+  /* Practice owns a temporary patch. Keep the editor's navigation keys,
+     but never route them to global FX, transport or persistent storage. */
+  if(trial.active){
+    hit&=~(1u<<B_SAVE);
+    if(!syn.edit)hit&=~((1u<<B_FX)|(1u<<B_SEQ)|(1u<<B_ARP)|(1u<<B_PLAY)|(1u<<B_REC));
+  }
   if((buttons_old^b)&(1u<<B_SEL))dirty_screen=1;
   if((hit&(1u<<B_SEL)) && !syn.edit && (syn.page==0 || syn.page==MACRO_PAGE))perf.tap=1;
   if(hit&~(1u<<B_SEL))perf.tap=0;
@@ -614,12 +621,12 @@ static void panel_buttons(uint32_t b) {
 /* Steady command groups, with the bright layer reserved for live actions. */
 static void panel_lights(uint32_t btn,uint32_t keys){
  uint32_t b=btn|(recording?1u<<B_REC:0)|(playing?1u<<B_PLAY:0)|(arp?1u<<B_ARP:0);
- if(trial.active){
+ if(practice_free())b|=1u<<B_GLO;
+ else if(trial.active){
   int a=cue()->action;
   if(a<NB)b|=1u<<a;
   if(a==T_LAYER || a==T_SWITCH)b|=1u<<B_SEL;
   if(a==T_LAYER)b|=1u<<B_SEQ;
-  if(a==T_DONE)b|=1u<<B_GLO;
   if(a>=T_KEY && a<T_KEY+12)keys|=1u<<(a-T_KEY);
   plat_leds(b,keys);plat_lights_mid(0,a==T_NOTE?0x7fff000u:0);return;
  }
@@ -656,14 +663,16 @@ static void panel_input(void) {
   int port;
   uint32_t f = plat_lock();
   if(keys || btn)boot_pending=0;
-  int practicing=trial.active;
+  /* Snapshot the input mode once. The gesture that finishes a lesson
+     must not also act on the newly unlocked patch. */
+  int practicing=trial.active && (!practice_free() || (btn&(1u<<B_GLO)));
   if(practicing)trial_button(btn);
-  int reading=practicing || guide_buttons(btn);
+  int reading=practicing || (!trial.active && guide_buttons(btn));
   if(!reading)panel_buttons(btn);
   for (int e = 0; e < NE; e++) {
     int delta=plat_enc(e);
     if(delta)boot_pending=0;
-    if(trial.active)trial_turn(e,delta);
+    if(practicing && trial.active)trial_turn(e,delta);
     else if(reading && !practicing)guide_turn(e,delta);
     else if(!reading)panel_turn(e, delta);
   }
@@ -677,7 +686,7 @@ static void panel_input(void) {
   for (int k = 0; k < 27; k++)
     if (((keys ^ keys_old) >> k) & 1) {
       int v = (keys & (1u << k)) ? bound(touch_vel(k), 1, 127) : 0;
-      if(trial.active){trial_key(k,v);continue;}
+      if(practicing && trial.active){trial_key(k,v);continue;}
       if(practicing)continue;
       if(reading && v){
         if(k<12){guide_key(k);continue;}
@@ -840,7 +849,7 @@ void app_frame(void) {
     if(full || (motion.pending && plat_ms()-motion.last>=16))grid_render(full);
     if(!full){feedback_blit();grid_values(0);mapped_readout(0);}
   }
-  if(trial.active && full)practice_prompt();
+  if(trial.active && full && !(practice_free() && syn.edit && syn.g.n[syn.g.root].kind==LAYERS))practice_prompt();
   if(audio_stats.open && !help.map)stats_footer(full);
 }
 #ifdef PLAT_HOST

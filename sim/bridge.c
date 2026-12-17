@@ -64,7 +64,7 @@ EXPORT void schema_stop(void) {
 
 /* Isolated browser demonstration. No flash or saved object is read or written. */
 EXPORT void schema_audition_fx(int kind){
- if(trial.active || guide.opened)return;
+ if((trial.active && !practice_free()) || guide.opened)return;
  if(kind<SATURATE || kind>REVERB_FX || !syn.edit || syn.sel!=0 || picker.active)return;
  syn.choice=kind;
  if(syn.g.n[0].kind!=kind)command(&syn,2);
@@ -163,7 +163,7 @@ EXPORT void schema_grid_demo(int wide){
  dirty_screen=1;
 }
 EXPORT void schema_pick_card(int x,int y){
- if(trial.active || guide.opened)return;
+ if((trial.active && !practice_free()) || guide.opened)return;
  if(!syn.edit && syn.page==1){
   int stage=master_pick(x,y);if(stage>=0){master_sel=stage;dirty_screen=1;}
   return;

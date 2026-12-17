@@ -13,6 +13,8 @@ Hold **GLO** for half a second on the synth or simulator. From HOME the guide st
 
 Hold **GLO**, turn **K1** to open Practice, then turn **SELECT** and press **PLAY**. Follow the prompt above the live grid. The lit controls show the next action. You can play the right-hand keys throughout. **GLO** ends practice and restores your patch, including unsaved edits. Stop playback, ARP or recording and finish any open picker or Map preview before starting. Practice uses a temporary patch and disables saving.
 
+After the last step, the grid unlocks automatically. Keep editing the sound, try another mapping or press **HOME** for the full keyboard. Tap **SEL** there to play the macros. **EDIT** returns to the grid. **GLO** discards the practice edits and restores your original patch. Preset switching, transport and global FX stay disabled during practice.
+
 Hold a right-hand note while you turn the highlighted knob. The lesson waits for the target and stops there even if you turn quickly.
 
 - **Mix two oscillators** and **Play two layers** put the second oscillator an octave higher. Bring B or L2 down from 100 to 40 so the higher pitch sits under the first.

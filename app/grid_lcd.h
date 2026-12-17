@@ -161,6 +161,7 @@ static void layer_header(int layer,int count){
   cv_rect(x,3,22,20,selected?GRID_MINT:RGB(36,48,45));
   cv_text(x+(slot?5:2),6,&FONT_XS,names[slot],selected?GRID_BG:C_WHITE);
  }
+ if(practice_free()){cv_text(189,6,&FONT_XS,"GLO exit",GRID_MINT);return;}
  cv_text(190,6,&FONT_XS,syn.fb.mode==2?"LIVE":syn.fb.mode?"METER":"OFF",GRID_MUTED);
  grid_fig(221,6,mem.current+1,&FONT_XS,C_WHITE);
 }
